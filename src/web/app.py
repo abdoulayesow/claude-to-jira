@@ -381,7 +381,8 @@ def create_app(require_login: bool = True) -> Flask:
             "script-src 'self' 'unsafe-inline' cdn.jsdelivr.net; "
             "style-src 'self' 'unsafe-inline' cdn.jsdelivr.net fonts.googleapis.com; "
             "font-src 'self' fonts.gstatic.com cdn.jsdelivr.net; "
-            "img-src 'self' data: https:; "
+            # Google profile photos only: an image address could carry project data away
+            "img-src 'self' data: https://lh3.googleusercontent.com; "
             "connect-src 'self' cdn.jsdelivr.net"
         )
         return response

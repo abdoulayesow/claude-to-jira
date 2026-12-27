@@ -62,6 +62,11 @@ def test_example_settings_are_shipped_without_secrets():
     """Regression: .gitignore hid .env.example, so a fresh clone could not be set up."""
     example = Path(__file__).parent.parent / ".env.example"
     assert example.is_file()
-    values = dotenv_values(example)
-    for name in ("ANTHROPIC_API_KEY", "JIRA_API_TOKEN", "SECRET_KEY"):
-        assert values[name] == ""
+    # A sample Jira address would also hide a missing one, and receive the Jira token.
+    filled = {name: value for name, value in dotenv_values(example).items() if value}
+    assert filled == {
+        "JIRA_PROJECT_KEY": "AC",
+        "MAX_QUERIES_GUEST": "20",
+        "MAX_QUERIES_USER": "100",
+        "MAX_QUERIES_PER_DAY": "200",
+    }

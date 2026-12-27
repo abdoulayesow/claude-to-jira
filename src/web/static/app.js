@@ -449,7 +449,11 @@
 
   function sanitizeHtml(html) {
     if (typeof DOMPurify !== "undefined") {
-      return DOMPurify.sanitize(html);
+      /* No images or forms: an address in them could send project data to another site */
+      return DOMPurify.sanitize(html, {
+        FORBID_TAGS: ["img", "picture", "video", "audio", "svg", "form", "input", "textarea", "select", "style"],
+        FORBID_ATTR: ["background"]
+      });
     }
     /* Fallback: strip all HTML tags when DOMPurify is unavailable */
     var tmp = document.createElement("div");
@@ -460,7 +464,11 @@
   function renderMarkdown(text) {
     if (typeof marked !== "undefined" && marked.parse) {
       try {
-        return '<div class="md-content">' + sanitizeHtml(marked.parse(text)) + '</div>';
+        /* The sanitizer removes inputs, so show checklists as text */
+        var html = marked.parse(text).replace(/<input[^>]*type="checkbox"[^>]*>/g, function (box) {
+          return / checked/.test(box) ? "\u2611" : "\u2610";
+        });
+        return '<div class="md-content">' + sanitizeHtml(html) + '</div>';
       } catch (e) {
         /* fallback to basic rendering */
       }
@@ -1495,7 +1503,9 @@
       html += '<h4>Am\u00e9liorations recommand\u00e9es</h4>';
       improvements.forEach(function (imp) {
         var pKey = String(imp.priority || "").toLowerCase();
-        var pClass = ["haute", "moyenne", "basse"].indexOf(pKey) >= 0 ? pKey : "";
+        var pClass = /^(haute|high)$/.test(pKey) ? "high"
+          : /^(moyenne|medium)$/.test(pKey) ? "medium"
+          : /^(basse|low)$/.test(pKey) ? "low" : "";
         html += '<div class="improvement-row">';
         html += '<div><strong>' + escapeHtml(imp.issue || "") + '</strong><br>' + escapeHtml(imp.recommendation || "") + '</div>';
         html += '<span class="priority-badge ' + pClass + '">' + escapeHtml(imp.priority || "") + '</span>';
