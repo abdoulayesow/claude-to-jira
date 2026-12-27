@@ -363,6 +363,9 @@
       contentHtml += '</div>';
     }
 
+    /* Claude's answer can repeat hostile text from a Jira issue */
+    contentHtml = sanitizeHtml(contentHtml);
+
     var title = WORKFLOW_TITLES[workflowName] || workflowName;
     msg.innerHTML =
       '<div class="a2ic-msg-avatar">' +
@@ -1491,7 +1494,8 @@
       html += '<div class="review-panel">';
       html += '<h4>Am\u00e9liorations recommand\u00e9es</h4>';
       improvements.forEach(function (imp) {
-        var pClass = (imp.priority || "").toLowerCase();
+        var pKey = String(imp.priority || "").toLowerCase();
+        var pClass = ["haute", "moyenne", "basse"].indexOf(pKey) >= 0 ? pKey : "";
         html += '<div class="improvement-row">';
         html += '<div><strong>' + escapeHtml(imp.issue || "") + '</strong><br>' + escapeHtml(imp.recommendation || "") + '</div>';
         html += '<span class="priority-badge ' + pClass + '">' + escapeHtml(imp.priority || "") + '</span>';
@@ -1664,7 +1668,8 @@
   function escapeHtml(str) {
     var div = document.createElement("div");
     div.appendChild(document.createTextNode(str));
-    return div.innerHTML;
+    /* Quotes too, because the result is also used inside attributes */
+    return div.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
   function renderList(items) {
