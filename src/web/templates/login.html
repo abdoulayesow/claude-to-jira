@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Connexion -- A2IC &middot; Agile AI Companion</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo/logo.png') }}">
+  <!-- Manrope font (login page only) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500&family=Manrope:wght@200..800&family=Outfit:wght@300;400;500;600;700&display=swap">
+  <!-- Material Symbols Outlined -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap">
+  <script>
+    (function(){var t=localStorage.getItem('agile-ai-theme');if(t)document.documentElement.setAttribute('data-theme',t);})();
+    /* Clear chat history on logout (login page loads after logout redirect) */
+    (function(){
+      Object.keys(localStorage).forEach(function(k){
+        if(k.indexOf('agile-ai-chat-history')===0)localStorage.removeItem(k);
+      });
+    })();
+  </script>
+</head>
+<body class="login-body">
+  <div class="login-page login-weave-texture">
+
+    <!-- Checkerboard motif (light mode only, hidden in dark via CSS) -->
+    <div class="login-motif-overlay" aria-hidden="true"></div>
+
+    <!-- Header -->
+    <header class="login-header">
+      <div class="login-header-brand">
+        <div class="login-header-icon">
+          <span class="material-symbols-outlined" aria-hidden="true">neurology</span>
+          <div class="login-header-icon-glow"></div>
+        </div>
+        <h2 class="login-header-title">A2IC</h2>
+      </div>
+      <div class="login-header-actions">
+        <button class="login-theme-toggle" type="button" id="login-theme-toggle" aria-label="Basculer le th&egrave;me clair/sombre">
+          <span class="material-symbols-outlined login-icon-sun" aria-hidden="true">light_mode</span>
+          <span class="material-symbols-outlined login-icon-moon" aria-hidden="true">dark_mode</span>
+        </button>
+        <button class="login-header-help" type="button" aria-label="Obtenir de l'aide">
+          Besoin d'aide ?
+        </button>
+      </div>
+    </header>
+
+    <!-- Main content -->
+    <main class="login-main">
+      <div class="login-grid">
+
+        <!-- Hero (left column, desktop only) -->
+        <div class="login-hero" aria-hidden="true">
+          <div class="login-hero-badge">
+            <span class="material-symbols-outlined" aria-hidden="true">public</span>
+            Afrique de l'Ouest
+          </div>
+          <h1 class="login-hero-headline">
+            Transformez votre gestion <span class="login-hero-highlight">Agile &amp; Scrum</span> avec l'IA.
+          </h1>
+          <p class="login-hero-description">
+            A2IC est votre compagnon intelligent, con&ccedil;u pour les &eacute;quipes produit en Guin&eacute;e, C&ocirc;te d'Ivoire et au S&eacute;n&eacute;gal. Optimisez vos sprints d&egrave;s aujourd'hui.
+          </p>
+          <div class="login-social-proof">
+            <div class="login-avatar-stack">
+              <div class="login-avatar" title="Utilisateur">
+                <span class="material-symbols-outlined" aria-hidden="true">person</span>
+              </div>
+              <div class="login-avatar" title="Utilisateur">
+                <span class="material-symbols-outlined" aria-hidden="true">person</span>
+              </div>
+              <div class="login-avatar" title="Utilisateur">
+                <span class="material-symbols-outlined" aria-hidden="true">person</span>
+              </div>
+              <div class="login-avatar-count">+2k</div>
+            </div>
+            <div>
+              <div class="login-stars" aria-label="5 &eacute;toiles sur 5">
+                <span class="material-symbols-outlined">star</span>
+                <span class="material-symbols-outlined">star</span>
+                <span class="material-symbols-outlined">star</span>
+                <span class="material-symbols-outlined">star</span>
+                <span class="material-symbols-outlined">star</span>
+              </div>
+              <span class="login-social-label">Approuv&eacute; par les leaders tech</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Login card (right column) -->
+        <div class="login-card-wrapper">
+          <div class="login-card">
+            <div class="login-card-gradient-bar" aria-hidden="true"></div>
+
+            <!-- Card icon -->
+            <div class="login-card-icon-wrap">
+              <div class="login-card-icon">
+                <span class="material-symbols-outlined" aria-hidden="true">neurology</span>
+                <div class="login-card-icon-glow"></div>
+              </div>
+            </div>
+
+            <h2 class="login-card-title">Bienvenue sur A2IC</h2>
+            <p class="login-card-subtitle">Connectez-vous pour acc&eacute;der &agrave; votre espace.</p>
+
+            <!-- Flash messages -->
+            {% with messages = get_flashed_messages() %}
+              {% if messages %}
+                {% for msg in messages %}
+                <div class="login-flash" role="alert">{{ msg }}</div>
+                {% endfor %}
+              {% endif %}
+            {% endwith %}
+
+            <div class="login-auth-actions">
+              {% if google_enabled %}
+              <!-- Google OAuth -->
+              <a href="{{ url_for('auth.login_google') }}" class="login-google-btn" aria-label="Se connecter avec Google">
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+                  <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                  <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+                  <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                </svg>
+                <span>Continuer avec Google</span>
+              </a>
+              {% endif %}
+
+              {% if guest_enabled %}
+              {% if google_enabled %}
+              <!-- Divider -->
+              <div class="login-divider" aria-hidden="true">
+                <div class="login-divider-line"></div>
+                <span class="login-divider-text">OU</span>
+                <div class="login-divider-line"></div>
+              </div>
+              {% endif %}
+
+              <!-- PIN form -->
+              <form method="POST" action="{{ url_for('auth.login_guest') }}" class="login-pin-form">
+                <!-- Guest name -->
+                <div class="login-pin-field">
+                  <label for="guest-name" class="login-pin-label">
+                    Votre nom <span class="login-pin-label-hint">(requis)</span>
+                  </label>
+                  <div class="login-pin-input-wrap">
+                    <div class="login-pin-input-icon">
+                      <span class="material-symbols-outlined" aria-hidden="true">person</span>
+                    </div>
+                    <input type="text" id="guest-name" name="guest_name"
+                           class="login-pin-input"
+                           placeholder="Votre nom"
+                           minlength="2"
+                           maxlength="100"
+                           autocomplete="name"
+                           required>
+                  </div>
+                </div>
+
+                <!-- Guest email (requis) -->
+                <div class="login-pin-field">
+                  <label for="guest-email" class="login-pin-label">
+                    Email <span class="login-pin-label-hint">(requis)</span>
+                  </label>
+                  <div class="login-pin-input-wrap">
+                    <div class="login-pin-input-icon">
+                      <span class="material-symbols-outlined" aria-hidden="true">email</span>
+                    </div>
+                    <input type="email" id="guest-email" name="guest_email"
+                           class="login-pin-input"
+                           placeholder="email@exemple.com"
+                           maxlength="254"
+                           autocomplete="email"
+                           required>
+                  </div>
+                </div>
+
+                <!-- PIN -->
+                <div class="login-pin-field">
+                  <label for="guest-pin" class="login-pin-label">
+                    Code PIN Invit&eacute; <span class="login-pin-label-hint">(6 chiffres)</span>
+                  </label>
+                  <div class="login-pin-input-wrap">
+                    <div class="login-pin-input-icon">
+                      <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+                    </div>
+                    <input type="password" id="guest-pin" name="pin"
+                           class="login-pin-input"
+                           placeholder="000 000"
+                           inputmode="numeric"
+                           maxlength="7"
+                           pattern="[0-9 ]*"
+                           autocomplete="off"
+                           required
+                           aria-describedby="pin-hint">
+                    <span id="pin-hint" class="sr-only">Entrez votre code PIN &agrave; 6 chiffres</span>
+                  </div>
+                </div>
+                <button type="submit" class="login-submit-btn">
+                  <span>Acc&egrave;s Invit&eacute;</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                </button>
+              </form>
+              {% endif %}
+            </div>
+
+            <!-- Footer links -->
+            <div class="login-card-footer">
+              <a href="#" data-modal="privacy">Politique de Confidentialit&eacute;</a>
+              <span class="login-card-footer-dot" aria-hidden="true"></span>
+              <a href="#" data-modal="terms">Conditions d'utilisation</a>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+    <!-- Bottom gradient decoration -->
+    <div class="login-bottom-gradient" aria-hidden="true"></div>
+
+    <!-- Footer -->
+    <footer class="login-footer">
+      &copy; 2026 Agile AI Companion. Fait avec passion pour l'Afrique de l'Ouest.
+    </footer>
+
+    <!-- Info modal (Help / Privacy / Terms) -->
+    <div class="modal-overlay" id="login-info-modal" hidden
+         role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
+      <div class="modal-card login-modal-card">
+        <div class="modal-header">
+          <h3 id="login-modal-title"></h3>
+          <button class="modal-close" id="login-modal-close"
+                  type="button" aria-label="Fermer">&times;</button>
+        </div>
+        <div class="modal-body login-modal-body" id="login-modal-body"></div>
+      </div>
+    </div>
+
+  </div>
+  <script>
+    (function(){
+      var btn = document.getElementById('login-theme-toggle');
+      if (!btn) return;
+      btn.addEventListener('click', function(){
+        var current = document.documentElement.getAttribute('data-theme');
+        var next = current === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('agile-ai-theme', next);
+      });
+    })();
+  </script>
+  <script>
+    (function(){
+      var MODAL_CONTENT = {
+        help: {
+          title: 'Besoin d\u2019aide ?',
+          body:
+            '<h4>Bienvenue sur A2IC</h4>' +
+            '<p>A2IC (Agile AI Companion) est votre assistant intelligent pour la gestion agile, ' +
+            'con\u00e7u pour les \u00e9quipes produit en Afrique de l\u2019Ouest.</p>' +
+            '<h4>Comment se connecter</h4>' +
+            '<ul>' +
+            '<li><strong>Google\u00a0:</strong> Cliquez sur \u00ab\u00a0Continuer avec Google\u00a0\u00bb pour vous authentifier avec votre compte Google.</li>' +
+            '<li><strong>Code PIN Invit\u00e9\u00a0:</strong> Saisissez le code PIN \u00e0 6 chiffres fourni par votre administrateur.</li>' +
+            '</ul>' +
+            '<h4>Que peut faire A2IC\u00a0?</h4>' +
+            '<ul>' +
+            '<li>G\u00e9n\u00e9rer des <strong>personas</strong> utilisateur</li>' +
+            '<li>Cr\u00e9er des <strong>user stories</strong> structur\u00e9es</li>' +
+            '<li>Calculer le <strong>score RICE</strong> pour prioriser le backlog</li>' +
+            '<li>R\u00e9diger des <strong>release notes</strong> et des templates de r\u00e9trospective</li>' +
+            '<li>Pousser les artefacts directement vers <strong>Jira Cloud</strong></li>' +
+            '</ul>' +
+            '<h4>Contact</h4>' +
+            '<p>Pour toute question, contactez l\u2019administrateur de ce site.</p>'
+        },
+        privacy: {
+          title: 'Politique de Confidentialit\u00e9',
+          body:
+            '<h4>Donn\u00e9es collect\u00e9es</h4>' +
+            '<p>Lors de votre utilisation d\u2019A2IC, nous collectons\u00a0:</p>' +
+            '<ul>' +
+            '<li>Votre adresse e-mail (authentification Google ou session invit\u00e9)</li>' +
+            '<li>Les requ\u00eates envoy\u00e9es \u00e0 l\u2019IA (Anthropic API)</li>' +
+            '<li>Votre nom, la date de vos connexions et vos conversations</li>' +
+            '</ul>' +
+            '<h4>Utilisation des donn\u00e9es</h4>' +
+            '<ul>' +
+            '<li>Les requ\u00eates sont transmises \u00e0 l\u2019<strong>API Anthropic</strong> pour g\u00e9n\u00e9rer du contenu agile.</li>' +
+            '<li>Les artefacts sont envoy\u00e9s \u00e0 l\u2019<strong>API Jira Cloud</strong> uniquement sur votre demande.</li>' +
+            '<li>Vos conversations sont enregistr\u00e9es pour que vous puissiez les reprendre.</li>' +
+            '</ul>' +
+            '<h4>Partage avec des tiers</h4>' +
+            '<p>Aucune donn\u00e9e personnelle n\u2019est vendue ni partag\u00e9e avec des tiers en dehors des services mentionn\u00e9s ci-dessus.</p>' +
+            '<h4>Conservation</h4>' +
+            '<p>Si MongoDB est configur\u00e9, votre profil et vos conversations y restent apr\u00e8s la d\u00e9connexion. Vous pouvez supprimer chaque conversation. Pour supprimer votre profil, contactez l\u2019administrateur de ce site. Sans MongoDB, tout dispara\u00eet au red\u00e9marrage du serveur.</p>'
+        },
+        terms: {
+          title: 'Conditions d\u2019utilisation',
+          body:
+            '<h4>Acc\u00e8s autoris\u00e9</h4>' +
+            '<p>L\u2019acc\u00e8s \u00e0 A2IC est r\u00e9serv\u00e9 aux utilisateurs disposant d\u2019un compte Google autoris\u00e9 ou d\u2019un code PIN valide fourni par un administrateur.</p>' +
+            '<h4>Utilisation acceptable</h4>' +
+            '<ul>' +
+            '<li>Utilisez A2IC uniquement dans un cadre professionnel li\u00e9 \u00e0 la gestion agile.</li>' +
+            '<li>Ne tentez pas de contourner les m\u00e9canismes d\u2019authentification.</li>' +
+            '<li>Ne partagez pas votre code PIN avec des personnes non autoris\u00e9es.</li>' +
+            '<li>Respectez les limites d\u2019utilisation de l\u2019API.</li>' +
+            '</ul>' +
+            '<h4>Contenu g\u00e9n\u00e9r\u00e9 par l\u2019IA</h4>' +
+            '<p>Le contenu produit par A2IC est g\u00e9n\u00e9r\u00e9 par intelligence artificielle. ' +
+            'Il est fourni <strong>\u00e0 titre indicatif</strong> et doit \u00eatre v\u00e9rifi\u00e9 par un humain avant toute utilisation en production.</p>' +
+            '<h4>Limitation de responsabilit\u00e9</h4>' +
+            '<p>A2IC est fourni \u00ab\u00a0tel quel\u00a0\u00bb, sans garantie d\u2019aucune sorte. ' +
+            'Nous ne saurions \u00eatre tenus responsables de d\u00e9cisions prises sur la base du contenu g\u00e9n\u00e9r\u00e9.</p>' +
+            '<h4>Contact</h4>' +
+            '<p>Pour toute question relative \u00e0 ces conditions, contactez l\u2019administrateur de ce site.</p>'
+        }
+      };
+
+      var overlay = document.getElementById('login-info-modal');
+      var titleEl = document.getElementById('login-modal-title');
+      var bodyEl = document.getElementById('login-modal-body');
+      var closeBtn = document.getElementById('login-modal-close');
+      var triggerEl = null;
+
+      function openModal(name) {
+        var content = MODAL_CONTENT[name];
+        if (!content) return;
+        triggerEl = document.activeElement;
+        titleEl.textContent = content.title;
+        bodyEl.innerHTML = content.body;
+        overlay.hidden = false;
+        closeBtn.focus();
+      }
+
+      function closeModal() {
+        overlay.hidden = true;
+        if (triggerEl && triggerEl.focus) triggerEl.focus();
+        triggerEl = null;
+      }
+
+      closeBtn.addEventListener('click', closeModal);
+
+      overlay.addEventListener('click', function(e) {
+        if (e.target === overlay) closeModal();
+      });
+
+      document.addEventListener('keydown', function(e) {
+        if (overlay.hidden) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeModal();
+          return;
+        }
+        if (e.key === 'Tab') {
+          var card = overlay.querySelector('.login-modal-card');
+          var focusable = card.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+          if (!focusable.length) return;
+          var first = focusable[0];
+          var last = focusable[focusable.length - 1];
+          if (e.shiftKey) {
+            if (document.activeElement === first) { e.preventDefault(); last.focus(); }
+          } else {
+            if (document.activeElement === last) { e.preventDefault(); first.focus(); }
+          }
+        }
+      });
+
+      var helpBtn = document.querySelector('.login-header-help');
+      if (helpBtn) {
+        helpBtn.addEventListener('click', function() { openModal('help'); });
+      }
+
+      document.querySelectorAll('[data-modal]').forEach(function(el) {
+        el.addEventListener('click', function(e) {
+          e.preventDefault();
+          openModal(el.getAttribute('data-modal'));
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>A2IC -- Compagnon Agile IA</title>
+  <meta name="description" content="A2IC: votre compagnon agile IA pour Scrum, backlog et retrospectives.">
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo/logo.png') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500&family=Manrope:wght@200..800&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+  <script>
+    /* Prevent dark mode flash: apply theme before render */
+    (function(){var t=localStorage.getItem('agile-ai-theme');if(t)document.documentElement.setAttribute('data-theme',t);})();
+    window.userRole = {{ user_role|tojson }};
+    window.__A2IC_MODELS = {{ models|tojson }};
+    window.__A2IC_DEFAULT_MODEL = {{ default_model|tojson }};
+    window.__A2IC_USER_ID = {{ current_user_id|tojson }};
+  </script>
+</head>
+<body>
+
+  <!-- Hidden status pills (shown via toast on load) -->
+  <div id="a2ic-status-container" hidden>
+    <div class="status-pill" id="status-claude">
+      <span class="status-pill-dot"></span>
+      <span class="status-pill-label">Claude</span>
+    </div>
+    <div class="status-pill" id="status-jira">
+      <span class="status-pill-dot"></span>
+      <span class="status-pill-label">Jira</span>
+    </div>
+  </div>
+
+  <!-- A2IC Layout -->
+  <div class="a2ic-layout" id="app-layout">
+
+    <!-- Sidebar -->
+    <aside class="a2ic-sidebar" id="sidebar">
+      <!-- Pattern overlay -->
+      <div class="a2ic-sidebar-pattern"></div>
+
+      <!-- Brand -->
+      <div class="a2ic-sidebar-brand">
+        <div class="a2ic-brand-icon">
+          <span class="material-symbols-outlined">psychology</span>
+        </div>
+        <div class="a2ic-brand-text">
+          <span class="a2ic-brand-title">A2IC</span>
+          <p class="a2ic-brand-subtitle">Compagnon Agile</p>
+        </div>
+      </div>
+
+      <!-- New Chat button -->
+      <div class="a2ic-sidebar-actions">
+        <button class="a2ic-new-chat-btn" id="btn-new-chat">
+          <span class="material-symbols-outlined">add</span>
+          <span>Nouveau Chat</span>
+        </button>
+      </div>
+
+      <!-- Chat History -->
+      <div class="a2ic-chat-history" id="a2ic-chat-history">
+        <div class="a2ic-history-list" id="a2ic-history-list"></div>
+      </div>
+
+      <!-- Outils Agiles Drawer (hidden by default) -->
+      <div class="a2ic-workflows-drawer" id="a2ic-workflows-drawer" hidden>
+        <div class="a2ic-drawer-header">
+          <span class="a2ic-drawer-title">Outils Agiles</span>
+          <button class="a2ic-drawer-close" id="btn-close-drawer" aria-label="Fermer les outils agiles">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <div class="a2ic-drawer-body">
+          <button class="sidebar-btn" data-workflow="personas">
+            <span class="sidebar-btn-number">01</span>
+            <span class="sidebar-btn-label">Personas</span>
+            <label class="jira-mini-toggle" title="Pousser vers Jira">
+              <input type="checkbox" class="jira-toggle">
+              <span class="jira-mini-slider"></span>
+            </label>
+          </button>
+          <button class="sidebar-btn" data-workflow="rice">
+            <span class="sidebar-btn-number">02</span>
+            <span class="sidebar-btn-label">RICE Scoring</span>
+            <label class="jira-mini-toggle" title="Pousser vers Jira">
+              <input type="checkbox" class="jira-toggle">
+              <span class="jira-mini-slider"></span>
+            </label>
+          </button>
+          <button class="sidebar-btn" data-workflow="stories">
+            <span class="sidebar-btn-number">03</span>
+            <span class="sidebar-btn-label">User Stories</span>
+            <label class="jira-mini-toggle" title="Pousser vers Jira">
+              <input type="checkbox" class="jira-toggle">
+              <span class="jira-mini-slider"></span>
+            </label>
+          </button>
+          <button class="sidebar-btn" data-workflow="backlog-review">
+            <span class="sidebar-btn-number">04</span>
+            <span class="sidebar-btn-label">Revue du Backlog</span>
+            <span class="sidebar-btn-readonly">Lecture seule</span>
+          </button>
+          <button class="sidebar-btn" data-workflow="release-notes">
+            <span class="sidebar-btn-number">05</span>
+            <span class="sidebar-btn-label">Notes de version</span>
+            <label class="jira-mini-toggle" title="Pousser vers Jira">
+              <input type="checkbox" class="jira-toggle">
+              <span class="jira-mini-slider"></span>
+            </label>
+          </button>
+          <button class="sidebar-btn" data-workflow="retro">
+            <span class="sidebar-btn-number">06</span>
+            <span class="sidebar-btn-label">Assistant Retro</span>
+            <label class="jira-mini-toggle" title="Pousser vers Jira">
+              <input type="checkbox" class="jira-toggle">
+              <span class="jira-mini-slider"></span>
+            </label>
+          </button>
+        </div>
+        <div class="a2ic-drawer-footer">
+          <button class="btn btn-primary sidebar-run-all" id="btn-run-all">
+            Lancer tout
+          </button>
+        </div>
+      </div>
+
+      <!-- User Profile -->
+      <div class="a2ic-sidebar-profile">
+        {% if current_user and current_user.is_authenticated %}
+        <button class="a2ic-profile-btn" id="profile-trigger" aria-haspopup="true" aria-expanded="false">
+          <div class="a2ic-profile-avatar-wrap">
+            {% if current_user.picture %}
+              <img src="{{ current_user.picture }}" alt="{{ current_user.name }}" class="a2ic-profile-photo" referrerpolicy="no-referrer">
+            {% else %}
+              <span class="a2ic-profile-avatar">{{ (current_user.name or "U")[0]|upper }}</span>
+            {% endif %}
+            <span class="a2ic-profile-status-dot"></span>
+          </div>
+          <div class="a2ic-profile-info">
+            <span class="a2ic-profile-name">{{ current_user.name }}</span>
+            <span class="a2ic-profile-role">
+              {% if user_role == "guest" %}Invit&eacute;{% else %}Product Owner{% endif %}
+            </span>
+          </div>
+          <span class="material-symbols-outlined a2ic-profile-settings">settings</span>
+        </button>
+        <!-- Profile dropdown -->
+        <div class="a2ic-profile-dropdown" id="profile-dropdown" role="menu">
+          <div class="dropdown-user-info">
+            {% if current_user.picture %}
+              <img src="{{ current_user.picture }}" alt="{{ current_user.name }}" class="dropdown-user-photo" referrerpolicy="no-referrer">
+            {% else %}
+              <span class="nav-avatar dropdown-user-avatar">{{ (current_user.name or "U")[0]|upper }}</span>
+            {% endif %}
+            <div class="dropdown-user-details">
+              <span class="dropdown-user-name">{{ current_user.name }}</span>
+              <span class="dropdown-user-email">{{ current_user.email }}</span>
+            </div>
+          </div>
+          {% if user_role == "guest" %}
+          <div class="dropdown-role-badge">
+            <span class="nav-guest-badge">Invit&eacute;</span>
+          </div>
+          {% endif %}
+          <div class="dropdown-divider"></div>
+          <button class="dropdown-item" data-info-modal="help" role="menuitem">
+            <span class="material-symbols-outlined a2ic-icon-md">help</span> Aide
+          </button>
+          <button class="dropdown-item" data-info-modal="about" role="menuitem">
+            <span class="material-symbols-outlined a2ic-icon-md">info</span> &Agrave; propos
+          </button>
+          <button class="dropdown-item" data-info-modal="privacy" role="menuitem">
+            <span class="material-symbols-outlined a2ic-icon-md">shield</span> Confidentialit&eacute;
+          </button>
+          <button class="dropdown-item" data-info-modal="terms" role="menuitem">
+            <span class="material-symbols-outlined a2ic-icon-md">gavel</span> Conditions
+          </button>
+          <div class="dropdown-divider"></div>
+          <a href="/auth/logout" class="dropdown-item dropdown-item-logout" role="menuitem">
+            <span class="material-symbols-outlined a2ic-icon-md">logout</span>
+            D&eacute;connexion
+          </a>
+        </div>
+        {% elif auth_enabled|default(false) %}
+        {# Auth is on but user is unauthenticated — show login link #}
+        <a href="/auth/login" class="a2ic-profile-guest">
+          <span class="a2ic-profile-avatar">G</span>
+          <div class="a2ic-profile-info">
+            <span class="a2ic-profile-name">Invit&eacute;</span>
+            <span class="a2ic-profile-role">Se connecter</span>
+          </div>
+        </a>
+        {% else %}
+        {# Auth disabled — no login/logout needed #}
+        <div class="a2ic-profile-guest">
+          <span class="a2ic-profile-avatar">G</span>
+          <div class="a2ic-profile-info">
+            <span class="a2ic-profile-name">Invit&eacute;</span>
+            <span class="a2ic-profile-role">Mode d&eacute;mo</span>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="a2ic-main">
+      <!-- Header -->
+      <header class="a2ic-header">
+        <div class="a2ic-header-left">
+          <button class="a2ic-mobile-menu" id="sidebar-toggle" aria-label="Menu">
+            <span class="material-symbols-outlined">menu</span>
+          </button>
+          <div class="a2ic-header-title">
+            <h2 class="a2ic-header-name">A2IC Chat</h2>
+            <span class="a2ic-beta-badge">Prototype</span>
+            <span class="a2ic-usage-badge" id="usage-badge" title="Requ&ecirc;tes utilis&eacute;es"></span>
+          </div>
+        </div>
+        <div class="a2ic-header-right">
+          <!-- Mode Selector (segmented) -->
+          <div class="a2ic-mode-selector" id="a2ic-mode-selector">
+            <button class="a2ic-mode-btn active" data-mode="general" aria-pressed="true">G&eacute;n&eacute;ral</button>
+            <button class="a2ic-mode-btn" data-mode="scrum-master" aria-pressed="false">Expert Scrum</button>
+            <button class="a2ic-mode-btn" data-mode="product-manager" aria-pressed="false">Product Manager</button>
+          </div>
+          <!-- Model Dropdown -->
+          <div class="model-selector-dropdown" id="model-selector-dropdown">
+            <button class="a2ic-model-trigger" id="model-selector-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Modele">
+              <span class="model-selector-label" id="model-selector-label">{{ models[default_model].label }}</span>
+              <span class="material-symbols-outlined a2ic-model-chevron">expand_more</span>
+            </button>
+            <div class="model-selector-menu" id="model-selector-menu" role="menu">
+              {% for model_id, model in models.items() %}
+              <button class="model-selector-option{% if model_id == default_model %} active{% endif %}" data-model="{{ model_id }}" role="menuitem">
+                <span class="model-option-name">{{ model.label }}</span>
+                <span class="model-option-desc">{{ model.description }}</span>
+              </button>
+              {% endfor %}
+            </div>
+          </div>
+          <!-- Dark Mode Toggle -->
+          <button class="a2ic-theme-toggle" id="btn-dark-mode" title="Mode sombre" aria-label="Basculer le mode sombre">
+            <span class="material-symbols-outlined a2ic-icon-light">dark_mode</span>
+            <span class="material-symbols-outlined a2ic-icon-dark">light_mode</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Chat Area -->
+      <div class="a2ic-chat-area" id="chat-timeline" role="region" aria-live="polite" aria-label="Conversation">
+        <!-- Welcome message -->
+        <div class="chat-message chat-message-ai chat-welcome">
+          <div class="a2ic-msg-avatar">
+            <div class="a2ic-ai-avatar">
+              <span class="material-symbols-outlined">psychology</span>
+            </div>
+          </div>
+          <div class="a2ic-msg-body">
+            <div class="a2ic-msg-meta">A2IC</div>
+            <div class="chat-bubble">
+              <div class="chat-bubble-content">
+                <h3>Bonjour ! Je suis A2IC</h3>
+                <p>Votre expert en gestion de produits et Scrum pour l'Afrique de l'Ouest. Comment puis-je vous aider aujourd'hui ?</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Input Area -->
+      <div class="a2ic-input-area" id="chat-input-bar">
+        <div class="a2ic-input-inner">
+          <!-- Suggestion Pills -->
+          <div class="a2ic-suggestions" id="a2ic-suggestions">
+            <button class="a2ic-suggestion-pill" data-suggestion="Générer une Rétrospective avec le modèle Start/Stop/Continue">
+              <span class="material-symbols-outlined a2ic-icon-sm">bolt</span>
+              Générer une Rétrospective
+            </button>
+            <button class="a2ic-suggestion-pill" data-suggestion="Priorisez mon backlog avec la méthode RICE">
+              <span class="material-symbols-outlined a2ic-icon-sm">list_alt</span>
+              Prioriser le Backlog
+            </button>
+            <button class="a2ic-suggestion-pill" data-suggestion="Quel est le format idéal pour un Daily Scrum efficace ?">
+              <span class="material-symbols-outlined a2ic-icon-sm">event_note</span>
+              Format Daily Scrum
+            </button>
+          </div>
+          <!-- Input Box -->
+          <div class="a2ic-input-box">
+            <button class="a2ic-input-attach" id="btn-attach" title="Outils Agiles" aria-label="Ouvrir les outils agiles">
+              <span class="material-symbols-outlined">add_circle</span>
+            </button>
+            <textarea id="chat-input" class="a2ic-textarea"
+              placeholder="Envoyez un message &agrave; A2IC..."
+              rows="1" aria-label="Message"></textarea>
+            <button id="btn-send" class="a2ic-send-btn" title="Envoyer" aria-label="Envoyer le message" disabled>
+              <span class="material-symbols-outlined">send</span>
+            </button>
+          </div>
+          <!-- Disclaimer -->
+          <p class="a2ic-disclaimer">L'IA peut commettre des erreurs. V&eacute;rifiez les informations importantes.</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Sidebar overlay for mobile -->
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <!-- Toast container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Workflow parameter modal -->
+  <div class="modal-overlay" id="param-modal" hidden aria-modal="true" role="dialog">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="param-modal-title">Param&egrave;tres</h3>
+        <button class="modal-close" id="param-modal-close" aria-label="Fermer">&times;</button>
+      </div>
+      <form id="param-modal-form" class="modal-body"></form>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline btn-sm" id="param-modal-cancel">Annuler</button>
+        <button type="submit" form="param-modal-form" class="btn btn-primary btn-sm" id="param-modal-run">Lancer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Info modal (Help / About / Privacy / Terms) -->
+  <div class="modal-overlay" id="info-modal" hidden aria-modal="true" role="dialog" aria-labelledby="info-modal-title">
+    <div class="modal-card info-modal-card">
+      <div class="modal-header">
+        <h3 id="info-modal-title"></h3>
+        <button class="modal-close" id="info-modal-close" aria-label="Fermer">&times;</button>
+      </div>
+      <div class="modal-body info-modal-body" id="info-modal-body"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/marked@14/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+  <script>
+    /* Profile dropdown toggle with keyboard navigation */
+    (function(){
+      var trigger = document.getElementById('profile-trigger');
+      var dropdown = document.getElementById('profile-dropdown');
+      if (!trigger || !dropdown) return;
+
+      var profileWrap = trigger.closest('.a2ic-sidebar-profile');
+
+      function getMenuItems() {
+        return dropdown.querySelectorAll('[role="menuitem"]');
+      }
+
+      function closeDropdown() {
+        if (profileWrap) profileWrap.classList.remove('open');
+        trigger.setAttribute('aria-expanded', 'false');
+      }
+
+      trigger.addEventListener('click', function(e) {
+        e.stopPropagation();
+        var open = profileWrap ? profileWrap.classList.toggle('open') : false;
+        trigger.setAttribute('aria-expanded', open);
+        if (open) {
+          var items = getMenuItems();
+          if (items.length) items[0].focus();
+        }
+      });
+
+      document.addEventListener('click', function(e) {
+        if (profileWrap && !profileWrap.contains(e.target)) closeDropdown();
+      });
+
+      document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+          if (profileWrap && profileWrap.classList.contains('open')) {
+            closeDropdown();
+            trigger.focus();
+          }
+          return;
+        }
+
+        if (!profileWrap || !profileWrap.classList.contains('open')) return;
+
+        var items = getMenuItems();
+        if (!items.length) return;
+        var focused = dropdown.querySelector('[role="menuitem"]:focus');
+        var idx = Array.prototype.indexOf.call(items, focused);
+
+        switch (e.key) {
+          case 'ArrowDown':
+            e.preventDefault();
+            items[idx < items.length - 1 ? idx + 1 : 0].focus();
+            break;
+          case 'ArrowUp':
+            e.preventDefault();
+            items[idx > 0 ? idx - 1 : items.length - 1].focus();
+            break;
+          case 'Home':
+            e.preventDefault();
+            items[0].focus();
+            break;
+          case 'End':
+            e.preventDefault();
+            items[items.length - 1].focus();
+            break;
+          case 'Tab':
+            closeDropdown();
+            break;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
