@@ -302,3 +302,10 @@ def test_page_lists_the_configured_models(client):
     page = client.get("/").get_data(as_text=True)
     for model in config.MODELS.values():
         assert model["label"] in page
+
+
+def test_pages_cannot_load_images_from_any_site(client):
+    """Regression: an image address in an answer could carry project data to another site."""
+    policy = client.get("/").headers["Content-Security-Policy"]
+    images = next(part for part in policy.split("; ") if part.startswith("img-src"))
+    assert images == "img-src 'self' data: https://lh3.googleusercontent.com"

@@ -35,7 +35,7 @@ The sample project is **AgriConnect**, a marketplace between farmers and buyers 
 
 - The workflow prompts name the sample project. To use your own, edit them too: see [Customization](docs/guides/customization.md).
 - Nobody has measured the quality of the answers or the time saved. Read the drafts before you use them.
-- The automated tests use fake versions of Claude and Jira. This version has not been tested against a real Jira site.
+- The automated tests use fake versions of Claude and Jira. With the real Claude, only Personas was tried, once, on 2026-12-27. This version has not been tested against a real Jira site.
 - Hosting has not been tried since the December 2026 changes: see [Hosting](docs/guides/hosting.md).
 
 ## Run it

@@ -18,6 +18,8 @@ First public version.
 - A Jira failure looked like an empty backlog
 - Chats failed after 20 messages
 - The status check spent Claude tokens
+- Text from a Jira issue, repeated by Claude, could run a script in the dashboard
+- An image address in an answer could send project data to another site
 
 ### Removed
 - Webinar guide and the documents for the original deployment
