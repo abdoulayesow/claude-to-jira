@@ -1,7 +1,9 @@
 """Tests for the command line."""
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from click.testing import CliRunner
+from dotenv import dotenv_values
 
 from src import config
 from src.jira_client import JiraError
@@ -54,3 +56,12 @@ def test_web_refuses_a_half_configured_login(monkeypatch):
     result = CliRunner().invoke(cli, ["--web"])
     assert result.exit_code == 1
     assert "SECRET_KEY" in result.output
+
+
+def test_example_settings_are_shipped_without_secrets():
+    """Regression: .gitignore hid .env.example, so a fresh clone could not be set up."""
+    example = Path(__file__).parent.parent / ".env.example"
+    assert example.is_file()
+    values = dotenv_values(example)
+    for name in ("ANTHROPIC_API_KEY", "JIRA_API_TOKEN", "SECRET_KEY"):
+        assert values[name] == ""
