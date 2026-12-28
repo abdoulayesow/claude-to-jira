@@ -37,7 +37,7 @@
 
 **Cause:** Windows terminal uses cp1252 encoding by default, which cannot render emoji characters.
 
-**Fix:** This was resolved in v0.1.1 by removing all emoji from console output. If you see this error in custom code, avoid emoji in `console.print()` calls.
+**Fix:** The tool prints no emoji. If you see this error in custom code, avoid emoji in `console.print()` calls.
 
 **Alternative:** Set your terminal to UTF-8:
 ```cmd

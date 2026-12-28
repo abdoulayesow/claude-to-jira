@@ -6,13 +6,28 @@ from typing import Any
 from rich.console import Console
 from rich.panel import Panel
 
+from .. import config
 from ..claude_client import ClaudeClient
 from ..jira_client import JiraClient
-from . import make_jira_result
+from . import ask, fill, for_display, make_jira_result, push_task
 
 console = Console()
 
-PROMPT = """Génère 3 personas détaillés pour AgriConnect Guinea.
+# Used when nobody chose a number or a region. Replace them with your own.
+SAMPLE_PERSONAS = """Personas requis:
+1. Agriculteur de riz (région Kindia)
+2. Restauratrice (Conakry)
+3. Transporteur logistique (route Kindia-Conakry)
+"""
+
+DEFAULT_REGION = "Guinea"
+
+LIKE = {"personas": [{
+    "name": "", "role": "", "location": "", "device": "", "literacy_level": "", "quote_fr": "",
+    "goals": [""], "pain_points": [""], "barriers": [""], "apps_used": [""],
+}]}
+
+PROMPT = """Génère [[count]] personas détaillés pour AgriConnect. Région: [[region]].
 
 Pour chaque persona, retourne un JSON avec cette structure exacte:
 {
@@ -34,11 +49,7 @@ Pour chaque persona, retourne un JSON avec cette structure exacte:
   ]
 }
 
-Personas requis:
-1. Agriculteur de riz (région Kindia)
-2. Restauratrice (Conakry)
-3. Transporteur logistique (route Kindia-Conakry)
-"""
+[[profiles]]"""
 
 
 def run(
@@ -46,22 +57,18 @@ def run(
     jira: JiraClient,
     push_to_jira: bool = False,
     count: int = 3,
-    region: str = "Guinea",
+    region: str = DEFAULT_REGION,
     **kwargs: Any,
 ) -> dict[str, Any] | None:
     """Generate personas and optionally push to Jira as documentation."""
     console.print("[bold]Generating personas with Claude AI...[/bold]")
 
-    prompt = PROMPT
-    try:
-        persona_count = int(count)
-    except (ValueError, TypeError):
-        persona_count = 3
-    if persona_count != 3 or region != "Guinea":
-        prompt = prompt.replace("3 personas", f"{persona_count} personas")
-        prompt = prompt.replace("AgriConnect Guinea", f"AgriConnect {region}")
-
-    result = claude.generate_json(prompt)
+    is_sample = (count, region) == (3, DEFAULT_REGION)
+    prompt = fill(
+        PROMPT, count=count, region=region,
+        profiles=SAMPLE_PERSONAS if is_sample else "Choisis des profils différents et utiles pour ce projet.",
+    )
+    result = ask(claude, prompt, LIKE, lambda answer: answer["personas"])
     if not result:
         console.print("[red]Failed to generate personas.[/red]")
         return None
@@ -69,7 +76,7 @@ def run(
     personas = result.get("personas", [])
 
     # Display results
-    for i, p in enumerate(personas):
+    for i, p in enumerate(for_display(personas)):
         console.print(Panel(
             f"[bold]{p.get('name', '?')}[/bold] — {p.get('role', '?')}\n"
             f"{p.get('location', '?')} | {p.get('device', '?')} | Literacy: {p.get('literacy_level', '?')}\n\n"
@@ -84,29 +91,16 @@ def run(
     # Push to Jira as a documentation task
     jira_result = make_jira_result()
     if push_to_jira and jira is not None:
-        try:
-            description = "# User Personas — AgriConnect Guinea\n\n"
-            for p in personas:
-                description += f"## {p.get('name', '?')} — {p.get('role', '?')}\n"
-                description += f"- Location: {p.get('location', '?')}\n"
-                description += f"- Device: {p.get('device', '?')}\n"
-                description += f"- Literacy: {p.get('literacy_level', '?')}\n"
-                description += f"- Quote: \"{p.get('quote_fr', '?')}\"\n"
-                description += f"- Goals: {', '.join(p.get('goals', []))}\n"
-                description += f"- Pain Points: {', '.join(p.get('pain_points', []))}\n\n"
-
-            res = jira.create_task(
-                "User Personas -- AgriConnect Guinea",
-                description,
-            )
-            if "key" in res:
-                jira_result["jira_success"] = True
-                jira_result["jira_keys"].append(res["key"])
-            elif "error" in res:
-                jira_result["jira_errors"].append(res["error"])
-        except Exception as e:
-            jira_result["jira_errors"].append(str(e))
-            console.print(f"[red]Jira push failed: {e}[/red]")
+        description = f"# User Personas — {config.PROJECT_NAME}\n\n"
+        for p in personas:
+            description += f"## {p.get('name', '?')} — {p.get('role', '?')}\n"
+            description += f"- Location: {p.get('location', '?')}\n"
+            description += f"- Device: {p.get('device', '?')}\n"
+            description += f"- Literacy: {p.get('literacy_level', '?')}\n"
+            description += f"- Quote: \"{p.get('quote_fr', '?')}\"\n"
+            description += f"- Goals: {', '.join(p.get('goals', []))}\n"
+            description += f"- Pain Points: {', '.join(p.get('pain_points', []))}\n\n"
+        jira_result = push_task(jira, f"User Personas — {config.PROJECT_NAME}", description)
 
     console.print(f"\n[green]Generated {len(personas)} personas[/green]")
     result["jira_result"] = jira_result

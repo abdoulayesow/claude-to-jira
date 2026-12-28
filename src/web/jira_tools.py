@@ -5,6 +5,8 @@ Provides tool definitions (Anthropic format) and a dispatcher that routes
 tool calls to the existing JiraClient methods.
 """
 import logging
+import re
+import unicodedata
 from typing import Any
 
 from ..jira_client import JiraClient
@@ -54,7 +56,7 @@ _READ_TOOLS: list[dict[str, Any]] = [
     },
 ]
 
-_WRITE_TOOLS: list[dict[str, Any]] = [
+WRITE_TOOLS: list[dict[str, Any]] = [
     {
         "name": "create_epic",
         "description": (
@@ -168,8 +170,58 @@ def get_tools(include_write: bool = True) -> list[dict[str, Any]]:
     """
     tools = list(_READ_TOOLS)
     if include_write:
-        tools.extend(_WRITE_TOOLS)
+        tools.extend(WRITE_TOOLS)
     return tools
+
+
+WRITE_TOOL_NAMES = {tool["name"] for tool in WRITE_TOOLS}
+
+
+MAX_TITLE = 255  # Jira's own limit
+MAX_TEXT = 10_000
+
+
+# Variation selectors, Hangul fillers and blank Braille: shown as nothing, but not control characters
+_BLANK = re.compile("[\ufe00-\ufe0f\U000e0100-\U000e01ef\u115f\u1160\u3164\uffa0\u2800\u034f]")
+
+
+def _visible(text: str) -> str:
+    """Remove control and invisible characters, which could hide what the user confirms."""
+    text = "".join(
+        c for c in text.replace("\t", " ")
+        if c == "\n" or (unicodedata.category(c) not in {"Cc", "Cf", "Co", "Zl", "Zp"} and not _BLANK.match(c))
+    )
+    return re.sub(r"\s*\n\s*\n\s*", "\n\n", text).strip()
+
+
+def clean_write_input(tool_name: str, tool_input: Any) -> dict[str, str]:
+    """Return exactly what a write tool will send to Jira, for the user to confirm.
+
+    Raises:
+        ValueError: if a required field is missing, too long, or not text.
+    """
+    schema = next(tool["input_schema"] for tool in WRITE_TOOLS if tool["name"] == tool_name)
+    if not isinstance(tool_input, dict):
+        raise ValueError("The input must be an object.")
+    clean = {}
+    for key in schema["properties"]:
+        value = tool_input.get(key)
+        if value is None:
+            continue
+        if not isinstance(value, str):
+            raise ValueError("Every field must be text.")
+        is_text = key in ("description", "comment")
+        if len(value) > (MAX_TEXT if is_text else MAX_TITLE):
+            raise ValueError(f"The field {key} is too long.")
+        value = _visible(value) if is_text else " ".join(_visible(value).split())
+        if value:
+            clean[key] = value
+    missing = [key for key in schema["required"] if key not in clean]
+    if missing:
+        raise ValueError(f"Missing required field(s): {', '.join(missing)}")
+    if tool_name != "add_comment":  # an epic is written with a priority too
+        clean["priority"] = JiraClient.normalize_priority(clean.get("priority", ""))
+    return clean
 
 
 # ---------------------------------------------------------------------------

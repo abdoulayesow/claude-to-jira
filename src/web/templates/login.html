@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500&family=Manrope:wght@200..800&family=Outfit:wght@300;400;500;600;700&display=swap">
   <!-- Material Symbols Outlined -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap">
-  <script>
+  <script nonce="{{ script_nonce }}">
     (function(){var t=localStorage.getItem('agile-ai-theme');if(t)document.documentElement.setAttribute('data-theme',t);})();
     /* Clear chat history on logout (login page loads after logout redirect) */
     (function(){
@@ -62,32 +62,8 @@
             Transformez votre gestion <span class="login-hero-highlight">Agile &amp; Scrum</span> avec l'IA.
           </h1>
           <p class="login-hero-description">
-            A2IC est votre compagnon intelligent, con&ccedil;u pour les &eacute;quipes produit en Guin&eacute;e, C&ocirc;te d'Ivoire et au S&eacute;n&eacute;gal. Optimisez vos sprints d&egrave;s aujourd'hui.
+            A2IC est votre compagnon intelligent, con&ccedil;u pour les &eacute;quipes produit en Guin&eacute;e, C&ocirc;te d'Ivoire et au S&eacute;n&eacute;gal. Prototype : v&eacute;rifiez les r&eacute;ponses avant de les utiliser.
           </p>
-          <div class="login-social-proof">
-            <div class="login-avatar-stack">
-              <div class="login-avatar" title="Utilisateur">
-                <span class="material-symbols-outlined" aria-hidden="true">person</span>
-              </div>
-              <div class="login-avatar" title="Utilisateur">
-                <span class="material-symbols-outlined" aria-hidden="true">person</span>
-              </div>
-              <div class="login-avatar" title="Utilisateur">
-                <span class="material-symbols-outlined" aria-hidden="true">person</span>
-              </div>
-              <div class="login-avatar-count">+2k</div>
-            </div>
-            <div>
-              <div class="login-stars" aria-label="5 &eacute;toiles sur 5">
-                <span class="material-symbols-outlined">star</span>
-                <span class="material-symbols-outlined">star</span>
-                <span class="material-symbols-outlined">star</span>
-                <span class="material-symbols-outlined">star</span>
-                <span class="material-symbols-outlined">star</span>
-              </div>
-              <span class="login-social-label">Approuv&eacute; par les leaders tech</span>
-            </div>
-          </div>
         </div>
 
         <!-- Login card (right column) -->
@@ -181,7 +157,7 @@
                 <!-- PIN -->
                 <div class="login-pin-field">
                   <label for="guest-pin" class="login-pin-label">
-                    Code PIN Invit&eacute; <span class="login-pin-label-hint">(6 chiffres)</span>
+                    Code PIN Invit&eacute;
                   </label>
                   <div class="login-pin-input-wrap">
                     <div class="login-pin-input-icon">
@@ -189,14 +165,11 @@
                     </div>
                     <input type="password" id="guest-pin" name="pin"
                            class="login-pin-input"
-                           placeholder="000 000"
-                           inputmode="numeric"
-                           maxlength="7"
-                           pattern="[0-9 ]*"
+                           placeholder="Code PIN"
                            autocomplete="off"
                            required
                            aria-describedby="pin-hint">
-                    <span id="pin-hint" class="sr-only">Entrez votre code PIN &agrave; 6 chiffres</span>
+                    <span id="pin-hint" class="sr-only">Entrez le code PIN donn&eacute; par votre administrateur</span>
                   </div>
                 </div>
                 <button type="submit" class="login-submit-btn">
@@ -241,7 +214,7 @@
     </div>
 
   </div>
-  <script>
+  <script nonce="{{ script_nonce }}">
     (function(){
       var btn = document.getElementById('login-theme-toggle');
       if (!btn) return;
@@ -253,7 +226,7 @@
       });
     })();
   </script>
-  <script>
+  <script nonce="{{ script_nonce }}">
     (function(){
       var MODAL_CONTENT = {
         help: {
@@ -265,7 +238,7 @@
             '<h4>Comment se connecter</h4>' +
             '<ul>' +
             '<li><strong>Google\u00a0:</strong> Cliquez sur \u00ab\u00a0Continuer avec Google\u00a0\u00bb pour vous authentifier avec votre compte Google.</li>' +
-            '<li><strong>Code PIN Invit\u00e9\u00a0:</strong> Saisissez le code PIN \u00e0 6 chiffres fourni par votre administrateur.</li>' +
+            '<li><strong>Code PIN Invit\u00e9\u00a0:</strong> Saisissez le code PIN fourni par votre administrateur.</li>' +
             '</ul>' +
             '<h4>Que peut faire A2IC\u00a0?</h4>' +
             '<ul>' +

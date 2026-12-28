@@ -1,6 +1,5 @@
 /* ============================================
    A2IC -- Compagnon Agile IA -- Dashboard JS
-   v1.0.0 -- Redesigned
    Vanilla JS, no framework, no build step.
    ============================================ */
 
@@ -53,7 +52,7 @@
       body:
         '<h4>Bienvenue sur A2IC</h4>' +
         '<p>A2IC (Agile AI Companion) est votre assistant intelligent pour la gestion agile, ' +
-        'con\u00e7u pour les \u00e9quipes produit en Afrique de l\u2019Ouest.</p>' +
+        'un prototype pour les \u00e9quipes produit.</p>' +
         '<h4>Chat libre</h4>' +
         '<p>Posez n\u2019importe quelle question sur Scrum, la gestion de produit ou l\u2019agilit\u00e9. ' +
         'Utilisez les modes <strong>Expert Scrum</strong> ou <strong>Product Manager</strong> pour des r\u00e9ponses sp\u00e9cialis\u00e9es.</p>' +
@@ -76,7 +75,7 @@
         '<h4>Agile AI Companion (A2IC)</h4>' +
         '<p><strong>Prototype</strong></p>' +
         '<p>A2IC est un compagnon IA con\u00e7u pour acc\u00e9l\u00e9rer les pratiques agiles et Scrum ' +
-        'des \u00e9quipes tech en Afrique de l\u2019Ouest. Il combine l\u2019intelligence artificielle (Claude, Anthropic) ' +
+        'des \u00e9quipes tech. Il combine l\u2019intelligence artificielle (Claude, Anthropic) ' +
         'avec l\u2019int\u00e9gration Jira Cloud pour automatiser la g\u00e9n\u00e9ration d\u2019artefacts agiles.</p>' +
         '<h4>Auteur</h4>' +
         '<p><strong>Abdoulaye SOW</strong></p>' +
@@ -214,7 +213,7 @@
     setButtonsDisabled(true);
 
     /* User bubble */
-    appendUserMessage("Lancer " + title + jiraLabel);
+    appendUserMessage("Lancer " + title + jiraLabel, true);
 
     /* Typing indicator */
     var typingEl = showTypingIndicator();
@@ -248,6 +247,11 @@
                 showToast("Erreur Jira : " + err.substring(0, 120), "error");
               });
             }
+          }
+          if (res.data.usage) updateUsageBadge(res.data.usage);
+          if (jr && jr.jira_errors && jr.jira_errors.length) {
+            showToast("Contenu g\u00e9n\u00e9r\u00e9, mais Jira n'a pas tout accept\u00e9.", "error");
+            return { success: false };
           }
           showToast("Workflow termin\u00e9 avec succ\u00e8s !", "success");
           return { success: true };
@@ -289,10 +293,11 @@
     return h + ":" + m;
   }
 
-  function appendUserMessage(text) {
+  function appendUserMessage(text, isWorkflow) {
     var timeline = $("#chat-timeline");
     var msg = document.createElement("div");
     msg.className = "chat-message chat-message-user";
+    msg._isWorkflow = Boolean(isWorkflow);
     msg.innerHTML =
       '<div class="a2ic-msg-body">' +
         '<div class="a2ic-msg-meta a2ic-msg-meta-user">Vous \u2022 ' + getTimestamp() + '</div>' +
@@ -379,7 +384,7 @@
             contentHtml +
           '</div>' +
           '<div class="chat-bubble-meta">' +
-            '<span class="timing-badge">G\u00e9n\u00e9r\u00e9 en' + elapsed + 's</span>' +
+            '<span class="timing-badge">G\u00e9n\u00e9r\u00e9 en ' + elapsed + 's</span>' +
             '<div class="chat-bubble-actions">' +
               '<button class="btn-copy" data-workflow="' + workflowName + '">Copier</button>' +
               '<button class="btn-export" data-format="json" data-workflow="' + workflowName + '">JSON</button>' +
@@ -387,7 +392,7 @@
             '</div>' +
           '</div>' +
         '</div>' +
-        buildMessageActions() +
+        buildMessageActions(false) +
       '</div>';
 
     /* Store raw data for copy/export */
@@ -430,11 +435,13 @@
     });
   }
 
-  function buildMessageActions() {
+  function buildMessageActions(canRegenerate) {
     return '<div class="a2ic-message-actions">' +
       '<button class="a2ic-action-btn btn-copy" title="Copier"><span class="material-symbols-outlined">content_copy</span> Copier</button>' +
       '<button class="a2ic-action-btn a2ic-thumbs-btn" title="Utile"><span class="material-symbols-outlined">thumb_up</span></button>' +
-      '<button class="a2ic-action-btn a2ic-regenerate-btn" title="R\u00e9g\u00e9n\u00e9rer"><span class="material-symbols-outlined">refresh</span> R\u00e9g\u00e9n\u00e9rer</button>' +
+      (canRegenerate
+        ? '<button class="a2ic-action-btn a2ic-regenerate-btn" title="R\u00e9g\u00e9n\u00e9rer"><span class="material-symbols-outlined">refresh</span> R\u00e9g\u00e9n\u00e9rer</button>'
+        : "") +
     '</div>';
   }
 
@@ -461,6 +468,17 @@
     return tmp.innerHTML;
   }
 
+  /* Claude's own words may repeat hostile text: no links or buttons that hide or trigger others */
+  function sanitizeAnswer(html) {
+    if (typeof DOMPurify === "undefined") return sanitizeHtml(html);
+    return DOMPurify.sanitize(html, {
+      ALLOWED_TAGS: ["p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "strong", "em", "del", "ul", "ol", "li",
+        "blockquote", "code", "pre", "a", "table", "thead", "tbody", "tr", "th", "td"],
+      ALLOWED_ATTR: ["href", "title", "align", "start"],
+      ALLOW_DATA_ATTR: false
+    });
+  }
+
   function renderMarkdown(text) {
     if (typeof marked !== "undefined" && marked.parse) {
       try {
@@ -468,7 +486,7 @@
         var html = marked.parse(text).replace(/<input[^>]*type="checkbox"[^>]*>/g, function (box) {
           return / checked/.test(box) ? "\u2611" : "\u2610";
         });
-        return '<div class="md-content">' + sanitizeHtml(html) + '</div>';
+        return '<div class="md-content">' + sanitizeAnswer(html) + '</div>';
       } catch (e) {
         /* fallback to basic rendering */
       }
@@ -494,7 +512,7 @@
      Free-form Chat (with streaming)
      =========================================== */
 
-  function sendFreeMessage(text) {
+  function sendFreeMessage(text, isRegenerate) {
     if (state.isRunning || !text.trim()) return;
 
     state.isRunning = true;
@@ -514,6 +532,7 @@
         session_id: state.chatSessionId,
         mode: state.chatMode,
         model: state.selectedModel,
+        regenerate: Boolean(isRegenerate),
       }),
     })
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
@@ -530,11 +549,6 @@
           if (res.data.usage) updateUsageBadge(res.data.usage);
         } else {
           var msg = (res.data && res.data.error) || "Erreur inconnue";
-          /* Jira may already have changed before the failure: say so */
-          var done = ((res.data && res.data.tool_actions) || [])
-            .filter(function (a) { return a.result && (a.result.type || a.result.comment_added); })
-            .map(function (a) { return a.result.key || a.result.issue_key; });
-          if (done.length) msg += " Jira a d\u00e9j\u00e0 \u00e9t\u00e9 modifi\u00e9 : " + done.join(", ") + ".";
           appendErrorMessage("Erreur : " + msg);
           if (res.data && res.data.usage) updateUsageBadge(res.data.usage);
           if (!res.ok && res.data && res.data.error === "Limite atteinte") {
@@ -577,22 +591,76 @@
           html += 'Issue lue : ' + escapeHtml(result.key || "") + ' \u2014 ' + escapeHtml(result.summary || "");
         }
         html += '</div>';
-      } else if (action.tool === "add_comment") {
-        html += '<div class="tool-action tool-action-success">';
-        html += '<span class="material-symbols-outlined">comment</span> ';
-        html += 'Commentaire ajout\u00e9 sur ' + escapeHtml(result.issue_key || "");
-        html += '</div>';
-      } else {
-        /* create_epic, create_story, create_task */
-        html += '<div class="tool-action tool-action-success">';
-        html += '<span class="material-symbols-outlined">check_circle</span> ';
-        html += escapeHtml(result.type || "Issue") + ' cr\u00e9\u00e9 : ' +
-          escapeHtml(result.key || "") + ' \u2014 ' + escapeHtml(result.summary || "");
-        html += '</div>';
+      } else if (result.proposal) {
+        html += renderProposal(action.tool, result);
       }
     });
     html += '</div>';
     return html;
+  }
+
+  var PROPOSAL_TITLES = {
+    "create_epic": "Cr\u00e9er un epic",
+    "create_story": "Cr\u00e9er une story",
+    "create_task": "Cr\u00e9er une t\u00e2che",
+    "add_comment": "Ajouter un commentaire"
+  };
+  var PROPOSAL_FIELDS = {
+    "issue_key": "Issue", "summary": "Titre", "parent_key": "Epic", "priority": "Priorit\u00e9",
+    "description": "Description", "comment": "Commentaire"
+  };
+
+  /* A Jira write that waits for the user's click. The server signed its exact content. */
+  function renderProposal(tool, result) {
+    var html = '<div class="tool-action tool-action-info jira-proposal">';
+    html += '<strong>' + escapeHtml(PROPOSAL_TITLES[tool] || tool) + ' dans Jira ?</strong>';
+    Object.keys(PROPOSAL_FIELDS).forEach(function (key) {
+      if (result.input && result.input[key]) {
+        html += '<div class="jira-proposal-field"><em>' + PROPOSAL_FIELDS[key] + ' :</em> ' +
+          escapeHtml(result.input[key]) + '</div>';
+      }
+    });
+    if (result.labels && result.labels.length) {
+      html += '<div class="jira-proposal-field"><em>\u00c9tiquettes :</em> ' + escapeHtml(result.labels.join(", ")) + '</div>';
+    }
+    if (tool === "create_story") {
+      html += '<div class="jira-proposal-field">Si Jira refuse le type Story, une t\u00e2che est cr\u00e9\u00e9e.</div>';
+    }
+    html += '<div class="jira-proposal-actions">' +
+      '<button class="jira-proposal-confirm" data-proposal="' + escapeHtml(result.proposal) + '">Confirmer</button>' +
+      '<button class="jira-proposal-ignore">Ignorer</button></div></div>';
+    return html;
+  }
+
+  function closeProposal(card, text, kind) {
+    card.className = "tool-action tool-action-" + kind + (card.classList.contains("jira-decided") ? " jira-decided" : "");
+    card.textContent = text;
+    saveChatToStorage();
+  }
+
+  function confirmProposal(button) {
+    var card = button.closest(".jira-proposal");
+    if (!card) return;
+    card.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+    card.classList.add("jira-decided");
+    fetch("/api/jira/confirm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ proposal: button.getAttribute("data-proposal") }),
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res.success) {
+          closeProposal(card, "Erreur Jira : " + (res.error || "Erreur inconnue"), "error");
+        } else if (res.tool === "add_comment") {
+          closeProposal(card, "Commentaire ajout\u00e9 sur " + res.result.issue_key, "success");
+        } else {
+          closeProposal(card, res.result.type + " cr\u00e9\u00e9 : " + res.result.key + " \u2014 " + res.result.summary, "success");
+        }
+      })
+      .catch(function (err) {
+        closeProposal(card, "Pas de r\u00e9ponse (" + err.message + "). V\u00e9rifiez Jira avant de recommencer.", "error");
+      });
   }
 
   function appendFreeAiMessage(text, elapsed, toolActions) {
@@ -620,7 +688,7 @@
             '</div>' +
           '</div>' +
         '</div>' +
-        buildMessageActions() +
+        buildMessageActions(true) +
       '</div>';
 
     msg._rawData = text;
@@ -643,6 +711,16 @@
   function runAll() {
     if (state.isRunning || state.runAllInProgress) return;
     state.runAllInProgress = true;
+
+    var writers = WORKFLOW_ORDER.filter(function (name) {
+      var box = document.querySelector('.sidebar-btn[data-workflow="' + name + '"] .jira-toggle');
+      return box && box.checked;
+    });
+    if (writers.length && !window.confirm("\u00c9crire dans Jira pour : " +
+        writers.map(function (name) { return WORKFLOW_TITLES[name] || name; }).join(", ") + " ?")) {
+      state.runAllInProgress = false;
+      return;
+    }
 
     var queue = WORKFLOW_ORDER.slice();
     var succeeded = 0;
@@ -750,7 +828,8 @@
       md += "- Alphab\u00e9tisation : " + (p.literacy_level || "") + "\n";
       if (p.quote_fr) md += "\n> \"" + p.quote_fr + "\"\n";
       md += "\n**Objectifs:** " + (p.goals || []).join(", ") + "\n";
-      md += "**Points de douleur:** " + (p.pain_points || []).join(", ") + "\n\n";
+      md += "**Points de douleur:** " + (p.pain_points || []).join(", ") + "\n";
+      md += "**Barri\u00e8res:** " + (p.barriers || []).join(", ") + "\n\n";
     });
     return md;
   }
@@ -758,12 +837,17 @@
   function _mdRice(data) {
     var md = "# " + WORKFLOW_TITLES["rice"] + "\n\n";
     md += "**M\u00e9trique North Star :** " + (data.north_star_metric || "") + "\n\n";
+    if (data.north_star_description) md += data.north_star_description + "\n\n";
     md += "| # | Fonctionnalit\u00e9 | Port\u00e9e | Impact | Confiance | Effort | RICE |\n";
     md += "|---|----------------|--------|--------|-----------|--------|------|\n";
     (data.features || []).forEach(function (f, i) {
       md += "| " + (i + 1) + " | " + (f.name || "") + " | " + (f.reach || 0) +
         " | " + (f.impact || 0) + " | " + (f.confidence || 0) +
-        " | " + (f.effort || 0) + " | " + formatNumber(f.rice_score || 0) + " |\n";
+        " | " + (f.effort || 0) + " | " + formatScore(f.rice_score) + " |\n";
+    });
+    md += "\n";
+    (data.features || []).forEach(function (f) {
+      if (f.rationale) md += "- **" + (f.name || "") + "**: " + f.rationale + "\n";
     });
     return md;
   }
@@ -798,6 +882,20 @@
       data.improvements.forEach(function (imp) {
         md += "- **" + (imp.issue || "") + "** [" + (imp.priority || "") + "]: " + (imp.recommendation || "") + "\n";
       });
+      md += "\n";
+    }
+    if (data.missing_stories && data.missing_stories.length) {
+      md += "## Stories manquantes\n";
+      data.missing_stories.forEach(function (m) {
+        md += "- **" + (m.summary || "") + "**: " + (m.rationale || "") + "\n";
+      });
+      md += "\n";
+    }
+    var sprint = data.sprint_recommendation || {};
+    if (sprint.sprint_goal) {
+      md += "## Recommandation de sprint\n" + sprint.sprint_goal + "\n";
+      if (sprint.suggested_issues) md += "- Issues : " + sprint.suggested_issues.join(", ") + "\n";
+      if (sprint.capacity_warning) md += "- Attention : " + sprint.capacity_warning + "\n";
     }
     return md;
   }
@@ -811,6 +909,12 @@
       md += (section.intro || "") + "\n\n";
       (section.changes || []).forEach(function (c) { md += "- " + c + "\n"; });
       md += "\n";
+      if (section.business_impact) md += "**Impact business :** " + section.business_impact + "\n\n";
+      [["kpis_impacted", "KPIs impact\u00e9s"], ["breaking_changes", "Changements incompatibles"],
+        ["known_issues", "Probl\u00e8mes connus"]].forEach(function (extra) {
+        var items = section[extra[0]] || [];
+        if (items.length) md += "**" + extra[1] + " :**\n\n- " + items.join("\n- ") + "\n\n";
+      });
     });
     return md;
   }
@@ -827,6 +931,19 @@
       });
       md += "\n";
     });
+    if (data.discussion_topics && data.discussion_topics.length) {
+      md += "## Sujets de discussion\n";
+      data.discussion_topics.forEach(function (t) {
+        md += "- " + (t.topic || "") + " (" + (t.time_minutes || "?") + " min)\n";
+      });
+      md += "\n";
+    }
+    if (data.action_items && data.action_items.length) {
+      md += "## Actions\n";
+      data.action_items.forEach(function (a) {
+        md += "- " + (a.action || "") + " -- " + (a.owner || "") + " -- " + (a.deadline || "") + "\n";
+      });
+    }
     return md;
   }
 
@@ -861,6 +978,7 @@
         if (type === "user") {
           var p = msg.querySelector("p");
           entry.text = p ? p.textContent : "";
+          entry.isWorkflow = Boolean(msg._isWorkflow);
         } else {
           entry.html = msg.querySelector(".chat-bubble").innerHTML;
           if (msg._rawData) {
@@ -886,6 +1004,36 @@
     }
   }
 
+  function showStoredMessages(messages) {
+    var timeline = $("#chat-timeline");
+    messages.forEach(function (entry) {
+      var msg = document.createElement("div");
+      if (entry.type === "user") {
+        msg.className = "chat-message chat-message-user";
+        msg._isWorkflow = Boolean(entry.isWorkflow);
+        msg.innerHTML =
+          '<div class="a2ic-msg-body">' +
+            '<div class="chat-bubble"><p>' + escapeHtml(entry.text || "") + '</p></div>' +
+          '</div>';
+      } else {
+        msg.className = "chat-message chat-message-ai";
+        msg.innerHTML =
+          '<div class="a2ic-msg-avatar">' +
+            '<div class="a2ic-ai-avatar"><span class="material-symbols-outlined">psychology</span></div>' +
+          '</div>' +
+          '<div class="a2ic-msg-body">' +
+            '<div class="chat-bubble">' + sanitizeHtml(entry.html || "") + '</div>' +
+          '</div>';
+        if (entry.rawData) msg._rawData = entry.rawData;
+        if (entry.workflowName) msg._workflowName = entry.workflowName;
+      }
+      msg.style.animation = "none";
+      timeline.appendChild(msg);
+    });
+    hideSuggestions();
+    scrollToBottom();
+  }
+
   function restoreChatFromStorage() {
     try {
       var raw = localStorage.getItem(userStorageKey());
@@ -897,34 +1045,8 @@
 
       state.chatSessionId = data.sessionId || null;
 
-      var timeline = $("#chat-timeline");
-      data.messages.forEach(function (entry) {
-        var msg = document.createElement("div");
-        if (entry.type === "user") {
-          msg.className = "chat-message chat-message-user";
-          msg.innerHTML =
-            '<div class="a2ic-msg-body">' +
-              '<div class="chat-bubble"><p>' + escapeHtml(entry.text || "") + '</p></div>' +
-            '</div>';
-        } else {
-          msg.className = "chat-message chat-message-ai";
-          msg.innerHTML =
-            '<div class="a2ic-msg-avatar">' +
-              '<div class="a2ic-ai-avatar"><span class="material-symbols-outlined">psychology</span></div>' +
-            '</div>' +
-            '<div class="a2ic-msg-body">' +
-              '<div class="chat-bubble">' + sanitizeHtml(entry.html || "") + '</div>' +
-            '</div>';
-          if (entry.rawData) msg._rawData = entry.rawData;
-          if (entry.workflowName) msg._workflowName = entry.workflowName;
-        }
-        msg.style.animation = "none";
-        timeline.appendChild(msg);
-      });
+      showStoredMessages(data.messages);
 
-      /* Hide suggestions if there are restored messages */
-      hideSuggestions();
-      scrollToBottom();
     } catch (e) {
       /* corrupted storage, ignore */
     }
@@ -1157,45 +1279,32 @@
     var messages = timeline.querySelectorAll(".chat-message:not(.chat-welcome)");
     messages.forEach(function (msg) { msg.remove(); });
 
-    /* Restore from localStorage */
+    /* This browser may have the full chat; otherwise the server has its text */
+    var stored = null;
     try {
-      var raw = localStorage.getItem(STORAGE_KEY + ":" + chatId);
-      if (raw) {
-        var data = JSON.parse(raw);
-        if (data.messages && data.messages.length) {
-          data.messages.forEach(function (entry) {
-            var msg = document.createElement("div");
-            if (entry.type === "user") {
-              msg.className = "chat-message chat-message-user";
-              msg.innerHTML =
-                '<div class="a2ic-msg-body">' +
-                  '<div class="chat-bubble"><p>' + escapeHtml(entry.text || "") + '</p></div>' +
-                '</div>';
-            } else {
-              msg.className = "chat-message chat-message-ai";
-              msg.innerHTML =
-                '<div class="a2ic-msg-avatar">' +
-                  '<div class="a2ic-ai-avatar"><span class="material-symbols-outlined">psychology</span></div>' +
-                '</div>' +
-                '<div class="a2ic-msg-body">' +
-                  '<div class="chat-bubble">' + sanitizeHtml(entry.html || "") + '</div>' +
-                '</div>';
-              if (entry.rawData) msg._rawData = entry.rawData;
-              if (entry.workflowName) msg._workflowName = entry.workflowName;
-            }
-            msg.style.animation = "none";
-            timeline.appendChild(msg);
-          });
-          hideSuggestions();
-          scrollToBottom();
-        }
-      }
+      stored = JSON.parse(localStorage.getItem(STORAGE_KEY + ":" + chatId));
     } catch (e) { /* ignore */ }
+    if (stored && stored.messages && stored.messages.length) {
+      showStoredMessages(stored.messages);
+    } else {
+      fetch("/api/chats/" + encodeURIComponent(chatId))
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (state.chatSessionId !== chatId) return;
+          showStoredMessages((data.messages || []).map(function (m) {
+            return m.role === "user"
+              ? { type: "user", text: m.content }
+              : { type: "ai", html: renderMarkdown(m.content), rawData: m.content };
+          }));
+        })
+        .catch(function () { showToast("Impossible de charger la conversation.", "error"); });
+    }
 
     renderChatHistoryList();
   }
 
   function startNewChat() {
+    localStorage.removeItem(userStorageKey());
     state.chatSessionId = null;
     state.activeChatId = null;
 
@@ -1424,12 +1533,13 @@
       var barWidth = maxScore > 0 ? Math.max(4, (f.rice_score / maxScore) * 80) : 4;
       html += '<tr>';
       html += '<td>' + (i + 1) + '</td>';
-      html += '<td>' + escapeHtml(f.name || "") + '</td>';
-      html += '<td>' + (f.reach || 0) + '</td>';
-      html += '<td>' + (f.impact || 0) + '</td>';
-      html += '<td>' + (f.confidence || 0) + '</td>';
-      html += '<td>' + (f.effort || 0) + '</td>';
-      html += '<td><span class="rice-bar" style="width:' + barWidth + 'px"></span>' + formatNumber(f.rice_score || 0) + '</td>';
+      html += '<td>' + escapeHtml(f.name || "") +
+        (f.rationale ? '<br><small>' + escapeHtml(f.rationale) + '</small>' : "") + '</td>';
+      html += '<td>' + escapeHtml(f.reach || 0) + '</td>';
+      html += '<td>' + escapeHtml(f.impact || 0) + '</td>';
+      html += '<td>' + escapeHtml(f.confidence || 0) + '</td>';
+      html += '<td>' + escapeHtml(f.effort || 0) + '</td>';
+      html += '<td><span class="rice-bar" style="width:' + barWidth + 'px"></span>' + formatScore(f.rice_score) + '</td>';
       html += '</tr>';
     });
     html += '</tbody></table>';
@@ -1464,7 +1574,7 @@
       });
       html += '</ul>';
       html += '<div class="story-meta">';
-      html += '<span>Points : <strong>' + (s.story_points || "?") + '</strong></span>';
+      html += '<span>Points : <strong>' + escapeHtml(s.story_points || "?") + '</strong></span>';
       html += '<span>Priorit\u00e9 : <strong>' + escapeHtml(s.priority || "?") + '</strong></span>';
       html += '</div>';
       html += '</div>';
@@ -1476,7 +1586,7 @@
   /* --- 4. Backlog Review --- */
   function renderBacklogReview(data) {
     var html = "";
-    var score = data.health_score || 0;
+    var score = Number(data.health_score) || 0;
     var scoreClass = score >= 7 ? "health-good" : (score >= 4 ? "health-medium" : "health-poor");
 
     /* Health gauge */
@@ -1512,6 +1622,16 @@
         html += '</div>';
       });
       html += '</div>';
+    }
+
+    /* Missing stories */
+    var missing = data.missing_stories || [];
+    if (missing.length) {
+      html += '<div class="review-panel"><h4>Stories manquantes</h4><ul>';
+      missing.forEach(function (m) {
+        html += '<li><strong>' + escapeHtml(m.summary || "") + '</strong> : ' + escapeHtml(m.rationale || "") + '</li>';
+      });
+      html += '</ul></div>';
     }
 
     /* Sprint recommendation */
@@ -1555,7 +1675,7 @@
     tabs.forEach(function (tab, i) {
       var section = notes[tab.key] || {};
       html += '<div class="tab-panel' + (i === 0 ? " active" : "") + '" data-tab="' + tab.key + '">';
-      html += '<h4>' + escapeHtml(section.title || tab.label) + ' -- v' + escapeHtml(version) + '</h4>';
+      html += '<h4>' + escapeHtml(section.title || tab.label) + ' -- v' + escapeHtml(String(version).replace(/^v/, "")) + '</h4>';
       html += '<div class="tab-intro">' + escapeHtml(section.intro || "") + '</div>';
 
       /* Changes */
@@ -1646,7 +1766,7 @@
       html += '<thead><tr><th>Sujet</th><th>Temps (min)</th></tr></thead>';
       html += '<tbody>';
       topics.forEach(function (t) {
-        html += '<tr><td>' + escapeHtml(t.topic || "") + '</td><td>' + (t.time_minutes || "") + '</td></tr>';
+        html += '<tr><td>' + escapeHtml(t.topic || "") + '</td><td>' + escapeHtml(t.time_minutes || "") + '</td></tr>';
       });
       html += '</tbody></table>';
     }
@@ -1691,6 +1811,10 @@
     return html;
   }
 
+  function formatScore(score) {
+    return typeof score === "number" ? formatNumber(score) : "?";
+  }
+
   function formatNumber(n) {
     return Math.round(n).toLocaleString("fr-FR");
   }
@@ -1708,9 +1832,23 @@
     if (!userMessages.length) return;
 
     var lastUserMsg = userMessages[userMessages.length - 1];
+    if (lastUserMsg._isWorkflow) {
+      showToast("Relancez le workflow depuis le menu.", "error");
+      return;
+    }
     var p = lastUserMsg.querySelector("p");
     var text = p ? p.textContent : "";
     if (!text.trim()) return;
+
+    /* Asking again after a write would offer the same items a second time */
+    var answer = lastUserMsg.nextElementSibling;
+    while (answer) {
+      if (answer.querySelector(".jira-decided")) {
+        showToast("Une proposition de cette r\u00e9ponse a d\u00e9j\u00e0 \u00e9t\u00e9 envoy\u00e9e \u00e0 Jira. Posez une nouvelle question.", "error");
+        return;
+      }
+      answer = answer.nextElementSibling;
+    }
 
     /* Remove last AI message(s) after the last user message */
     var sibling = lastUserMsg.nextElementSibling;
@@ -1723,7 +1861,8 @@
     }
 
     /* Re-send the message */
-    sendFreeMessage(text.trim());
+    lastUserMsg.remove();
+    sendFreeMessage(text.trim(), true);
   }
 
   /* ===========================================
@@ -1994,6 +2133,10 @@
         thumbsBtn.innerHTML = '<span class="material-symbols-outlined">thumb_up</span>';
         thumbsBtn.classList.add("active");
         thumbsBtn.disabled = true;
+      } else if (e.target.closest(".jira-proposal-confirm")) {
+        confirmProposal(e.target.closest(".jira-proposal-confirm"));
+      } else if (e.target.closest(".jira-proposal-ignore")) {
+        closeProposal(e.target.closest(".jira-proposal"), "Proposition ignor\u00e9e. Rien n'a \u00e9t\u00e9 \u00e9crit dans Jira.", "info");
       } else if (e.target.closest(".a2ic-regenerate-btn")) {
         regenerateLastMessage();
       }

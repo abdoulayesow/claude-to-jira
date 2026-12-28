@@ -23,22 +23,30 @@ Set Google login, a guest PIN, or both.
 |---|---|---|
 | Run workflows and chat | Yes | Yes |
 | Read the Jira project | Yes | Yes |
-| Write to Jira | Yes | No |
+| Write to Jira | Yes, after confirming each write proposed in the chat | No |
 
 ## Limits
 
 | Setting | Default | Covers |
 |---------|---------|--------|
-| `MAX_QUERIES_GUEST` | 20 | One guest session |
-| `MAX_QUERIES_USER` | 100 | One user session |
+| `MAX_QUERIES_GUEST` | 20 | One guest login, per UTC day |
+| `MAX_QUERIES_USER` | 100 | One user, per UTC day |
 | `MAX_QUERIES_PER_DAY` | 200 | The whole site, per UTC day |
 
-- A session limit restarts when someone signs in again. The daily limit does not.
+- A guest who signs in again gets a new count. The limit of the whole site still applies.
+- Each limit must be a number: an empty value stops the app.
 - One chat message can cause up to five Claude calls, and counts once.
-- Without `MONGODB_URI`, the daily count is kept in memory for each server process and restarts with it.
+- Without `MONGODB_URI`, use one server process (`render.yaml` starts two). Otherwise the same confirmation could write to Jira twice.
+- Without `MONGODB_URI`, the counts are kept in memory for each server process and restarts with it.
 - PIN attempts are limited to five per minute, also per process.
 - Set a spending limit in the Anthropic Console as well.
 
+## Ending access
+
+- Changing `GUEST_PIN` ends all guest sessions. Removing an email from `ALLOWED_EMAILS` ends that user's access.
+- Signing out removes the cookie from the browser, but a stolen copy works until it has been unused for two hours. Changing `SECRET_KEY` ends every session.
+- Guests behind the same proxy or office network share the PIN attempt limit.
+
 ## Stored data
 
-With `MONGODB_URI`, the database `a2ic` keeps names, emails, sign-in dates and conversations until you delete them. Nothing is deleted automatically.
+With `MONGODB_URI`, the database `a2ic` keeps names, emails, sign-in dates, conversations and the results of confirmed Jira writes until you delete them. Nothing is deleted automatically.

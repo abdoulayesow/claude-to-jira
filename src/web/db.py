@@ -16,8 +16,10 @@ logger = logging.getLogger(__name__)
 _chat_sessions: dict[str, list[dict[str, str]]] = {}
 _chat_metadata: dict[str, list[dict]] = {}
 _users: dict[str, dict] = {}
-_daily_usage: dict[str, int] = {}  # one entry: today
+_daily_usage: dict[str, int] = {}  # today only
 _usage_lock = threading.Lock()
+_proposals: dict[str, dict] = {}  # confirmed Jira writes and their results
+_proposals_lock = threading.Lock()
 
 # Circuit breaker: skip MongoDB for a cooldown period after a failure
 _mongo_down_until: float = 0.0
@@ -185,27 +187,84 @@ def save_user(user_id: str, email: str, name: str | None, role: str, picture: st
 
 
 # ---------------------------------------------------------------------------
-# Daily usage of the whole site
+# Usage per day (UTC), for one user or for the whole site
 # ---------------------------------------------------------------------------
 
-def count_daily_query() -> int:
-    """Count one more query for today (UTC) and return the total for the day.
+def _usage_key(name: str) -> str:
+    return f"{datetime.now(timezone.utc).date().isoformat()}:{name}"
+
+
+def count_query(name: str) -> int:
+    """Count one more query today for this name and return the new total.
 
     Without MongoDB the count is kept per process and restarts at zero with it.
     """
-    today = datetime.now(timezone.utc).date().isoformat()
+    key = _usage_key(name)
     db = get_db()
     if db is not None and _mongo_available():
         try:
             doc = db.daily_usage.find_one_and_update(
-                {"_id": today}, {"$inc": {"count": 1}}, upsert=True, return_document=True,
+                {"_id": key}, {"$inc": {"count": 1}}, upsert=True, return_document=True,
             )
             return doc["count"]
         except Exception:
             logger.warning("MongoDB usage count failed, falling back to memory", exc_info=True)
             _mark_mongo_down()
     with _usage_lock:
-        count = _daily_usage.get(today, 0) + 1
-        _daily_usage.clear()
-        _daily_usage[today] = count
-        return count
+        for old in [k for k in _daily_usage if k[:10] != key[:10]]:
+            del _daily_usage[old]
+        _daily_usage[key] = _daily_usage.get(key, 0) + 1
+        return _daily_usage[key]
+
+
+def queries_today(name: str) -> int:
+    """Return how many queries were counted today for this name."""
+    key = _usage_key(name)
+    db = get_db()
+    if db is not None and _mongo_available():
+        try:
+            doc = db.daily_usage.find_one({"_id": key})
+            return doc["count"] if doc else 0
+        except Exception:
+            logger.warning("MongoDB usage read failed, falling back to memory", exc_info=True)
+            _mark_mongo_down()
+    return _daily_usage.get(key, 0)
+
+
+# ---------------------------------------------------------------------------
+# Confirmed Jira writes: each one is carried out once
+# ---------------------------------------------------------------------------
+
+def claim_proposal(proposal_id: str) -> dict | None:
+    """Reserve a Jira write. Return None if it is new, or the record of the first attempt.
+
+    With MongoDB this holds for all server processes; without it, for this one.
+    Unlike the rest of this file, a MongoDB failure is raised: memory could not
+    tell whether another process already carried out the write.
+    """
+    record = {"_id": proposal_id, "result": None}
+    db = get_db()
+    if db is not None:
+        from pymongo.errors import DuplicateKeyError
+        try:
+            db.jira_proposals.insert_one(record)
+            return None
+        except DuplicateKeyError:
+            return db.jira_proposals.find_one({"_id": proposal_id}) or record
+    with _proposals_lock:
+        if proposal_id in _proposals:
+            return _proposals[proposal_id]
+        _proposals[proposal_id] = record
+        return None
+
+
+def save_proposal_result(proposal_id: str, result: dict) -> None:
+    """Keep the result, so that a second click shows it again."""
+    db = get_db()
+    if db is not None:
+        try:
+            db.jira_proposals.update_one({"_id": proposal_id}, {"$set": {"result": result}})
+        except Exception:
+            logger.warning("MongoDB could not save a Jira result", exc_info=True)
+        return
+    _proposals[proposal_id]["result"] = result

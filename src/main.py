@@ -14,6 +14,7 @@ import os
 
 import click
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.prompt import Confirm, Prompt
 from rich.table import Table
@@ -36,8 +37,8 @@ DEMOS = {
 }
 
 
-def _run_demo(name: str, claude: ClaudeClient, jira: JiraClient, push: bool = False):
-    """Import and run a demo workflow module."""
+def _run_demo(name: str, claude: ClaudeClient, jira: JiraClient, push: bool = False) -> bool:
+    """Run a workflow. Return False if it failed or if Jira did not accept everything."""
     import importlib
     label, module_path = DEMOS[name]
     console.print(f"\n[bold cyan]{'='*60}[/bold cyan]")
@@ -46,10 +47,21 @@ def _run_demo(name: str, claude: ClaudeClient, jira: JiraClient, push: bool = Fa
 
     mod = importlib.import_module(module_path)
     try:
-        return mod.run(claude, jira, push_to_jira=push)
+        result = mod.run(claude, jira, push_to_jira=push)
     except JiraError as e:
-        console.print(f"[red]{e}[/red]")
-        return None
+        console.print(f"[red]{escape(str(e))}[/red]")
+        return False
+    if not result:
+        return False
+    if not push:
+        return True
+    written = result.get("jira_result") or {}
+    keys, errors = written.get("jira_keys", []), written.get("jira_errors", [])
+    if keys:
+        console.print(f"[green]Created in Jira: {', '.join(keys)}[/green]")
+    for error in errors:
+        console.print(f"[red]Not created in Jira: {escape(str(error))}[/red]")
+    return not errors
 
 
 def _ask_push() -> bool:
@@ -76,27 +88,33 @@ def interactive_menu(claude: ClaudeClient, jira: JiraClient):
         table = Table(show_header=False, box=None, padding=(0, 2))
         for i, (key, (label, _)) in enumerate(DEMOS.items(), 1):
             table.add_row(f"[bold]{i}[/bold]", label, f"[dim]{key}[/dim]")
-        table.add_row("[bold]7[/bold]", "Full Demo (all in sequence)", "")
-        table.add_row("[bold]8[/bold]", "Test Connections", "")
+        full, check = len(DEMOS) + 1, len(DEMOS) + 2
+        table.add_row(f"[bold]{full}[/bold]", "Full Demo (all in sequence)", "")
+        table.add_row(f"[bold]{check}[/bold]", "Test Connections", "")
         table.add_row("[bold]0[/bold]", "Exit", "")
         console.print(table)
 
-        choice = Prompt.ask("\nChoix", choices=[str(i) for i in range(9)], default="0")
+        choice = Prompt.ask("\nChoice", choices=[str(i) for i in range(check + 1)], default="0")
 
         if choice == "0":
-            console.print("\n[bold green]Au revoir ![/bold green]")
+            console.print("\n[bold green]Goodbye[/bold green]")
             break
-        elif choice == "8":
+        elif choice == str(check):
             console.print("\n[bold]Testing connections...[/bold]")
             _test_connections(claude, jira)
-        elif choice == "7":
+        elif choice == str(full):
             console.print("\n[bold green]RUNNING FULL DEMO...[/bold green]")
             push = _ask_push()
+            failed = []
             for key in DEMOS:
-                _run_demo(key, claude, jira, push=push)
+                if not _run_demo(key, claude, jira, push=push and key != "backlog-review"):
+                    failed.append(key)
                 if key != list(DEMOS.keys())[-1]:
                     Prompt.ask("\n[dim]Press Enter to continue...[/dim]")
-            console.print("\n[bold green]FULL DEMO COMPLETE![/bold green]")
+            if failed:
+                console.print(f"\n[bold red]Finished, with failures: {', '.join(failed)}[/bold red]")
+            else:
+                console.print("\n[bold green]FULL DEMO COMPLETE![/bold green]")
         else:
             idx = int(choice) - 1
             keys = list(DEMOS.keys())
@@ -124,7 +142,7 @@ def cli(demo: str | None, push_to_jira: bool, test: bool, web: bool, port: int, 
     if web:
         from .web.app import create_app
         from .web.auth import login_configured
-        console.print(f"\n[bold green]Lancement du dashboard web sur le port {port}...[/bold green]")
+        console.print(f"\n[bold green]Starting the web dashboard on port {port}...[/bold green]")
         console.print(f"[dim]http://localhost:{port}[/dim]\n")
         # Without a login method the dashboard works, but only on this computer.
         try:
@@ -156,7 +174,7 @@ def cli(demo: str | None, push_to_jira: bool, test: bool, web: bool, port: int, 
         return
 
     if demo:
-        if _run_demo(demo, claude, jira, push=push_to_jira) is None:
+        if not _run_demo(demo, claude, jira, push=push_to_jira):
             raise SystemExit(1)
     else:
         interactive_menu(claude, jira)

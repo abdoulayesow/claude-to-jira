@@ -16,8 +16,8 @@ ruff check .
 
 - **Models:** name them only in `src/config.py`. Before changing one, check Anthropic's deprecation page and update `tests/test_models.py`.
 - **Thinking blocks:** in a tool loop, send `response.content` back unchanged and never edit earlier messages.
-- **Jira writes:** never without the user's request. Guests never write.
-- **Jira failures:** raise or report them. They must not look like an empty result.
+- **Jira writes:** never without the user's request. In the chat, Claude only proposes and the user confirms. Guests never write.
+- **Jira failures:** raise or report them. They must not look like an empty result or a success.
 - **Login:** `create_app()` stays closed by default. Only `--web` may pass `require_login=False`.
 - **Cost:** each route that calls Claude goes through `_take_query()`.
 - **Jira text:** descriptions use Atlassian Document Format, through `JiraClient._text_to_adf()`.
