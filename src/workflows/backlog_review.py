@@ -8,10 +8,17 @@ from rich.panel import Panel
 from rich.table import Table
 
 from ..claude_client import ClaudeClient
-from ..jira_client import JiraClient
-from . import make_jira_result
+from ..jira_client import EmptyBacklogError, JiraClient
+from . import ask, for_display, make_jira_result, to_number
 
 console = Console()
+
+LIKE = {
+    "health_label": "", "summary": "", "strengths": [""],
+    "improvements": [{"issue": "", "recommendation": "", "priority": ""}],
+    "missing_stories": [{"summary": "", "rationale": ""}],
+    "sprint_recommendation": {"sprint_goal": "", "suggested_issues": [""], "capacity_warning": ""},
+}
 
 PROMPT_TEMPLATE = """Analyse ce backlog Jira pour AgriConnect Guinea et fournis des recommandations.
 
@@ -82,8 +89,7 @@ def run(
     # A JiraError goes to the caller: a failure must not look like an empty backlog.
     issues = jira.get_backlog(max_results=50)
     if not issues:
-        console.print("[yellow]No issues found in backlog. Create some stories first.[/yellow]")
-        return None
+        raise EmptyBacklogError("Le backlog Jira est vide : il n'y a rien à analyser.")
 
     console.print(f"  Found {len(issues)} issues")
 
@@ -91,14 +97,16 @@ def run(
     prompt = PROMPT_TEMPLATE.format(backlog_text=backlog_text, issue_count=len(issues))
 
     console.print("[bold]Analyzing backlog with Claude AI...[/bold]")
-    result = claude.generate_json(prompt)
+    result = ask(claude, prompt, LIKE, lambda answer: to_number(answer.get("health_score")) is not None)
     if not result:
         console.print("[red]Failed to analyze backlog.[/red]")
         return None
 
-    health_score = result.get("health_score", 0)
-    health_label = result.get("health_label", "?")
-    summary = result.get("summary", "")
+    result["health_score"] = to_number(result.get("health_score"))
+    shown = for_display(result)
+    health_score = shown["health_score"]
+    health_label = shown.get("health_label", "?")
+    summary = shown.get("summary", "")
 
     # Health score color
     if health_score >= 7:
@@ -116,7 +124,7 @@ def run(
     ))
 
     # Strengths
-    strengths = result.get("strengths", [])
+    strengths = shown.get("strengths", [])
     if strengths:
         strengths_text = "\n".join(f"  - {s}" for s in strengths)
         console.print(Panel(
@@ -126,7 +134,7 @@ def run(
         ))
 
     # Improvements table
-    improvements = result.get("improvements", [])
+    improvements = shown.get("improvements", [])
     if improvements:
         imp_table = Table(title="Recommended Improvements")
         imp_table.add_column("Issue", style="cyan", min_width=25)
@@ -141,7 +149,7 @@ def run(
         console.print(imp_table)
 
     # Missing stories table
-    missing = result.get("missing_stories", [])
+    missing = shown.get("missing_stories", [])
     if missing:
         miss_table = Table(title="Suggested Missing Stories")
         miss_table.add_column("Suggested Story", style="bold", min_width=30)
@@ -154,7 +162,7 @@ def run(
         console.print(miss_table)
 
     # Sprint recommendation
-    sprint_rec = result.get("sprint_recommendation", {})
+    sprint_rec = shown.get("sprint_recommendation", {})
     if sprint_rec:
         suggested = ", ".join(sprint_rec.get("suggested_issues", []))
         console.print(Panel(

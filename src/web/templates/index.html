@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500&family=Manrope:wght@200..800&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
-  <script>
+  <script nonce="{{ script_nonce }}">
     /* Prevent dark mode flash: apply theme before render */
     (function(){var t=localStorage.getItem('agile-ai-theme');if(t)document.documentElement.setAttribute('data-theme',t);})();
     window.userRole = {{ user_role|tojson }};
@@ -79,7 +79,7 @@
             <span class="sidebar-btn-number">01</span>
             <span class="sidebar-btn-label">Personas</span>
             <label class="jira-mini-toggle" title="Pousser vers Jira">
-              <input type="checkbox" class="jira-toggle">
+              <input type="checkbox" class="jira-toggle" autocomplete="off">
               <span class="jira-mini-slider"></span>
             </label>
           </button>
@@ -87,7 +87,7 @@
             <span class="sidebar-btn-number">02</span>
             <span class="sidebar-btn-label">RICE Scoring</span>
             <label class="jira-mini-toggle" title="Pousser vers Jira">
-              <input type="checkbox" class="jira-toggle">
+              <input type="checkbox" class="jira-toggle" autocomplete="off">
               <span class="jira-mini-slider"></span>
             </label>
           </button>
@@ -95,7 +95,7 @@
             <span class="sidebar-btn-number">03</span>
             <span class="sidebar-btn-label">User Stories</span>
             <label class="jira-mini-toggle" title="Pousser vers Jira">
-              <input type="checkbox" class="jira-toggle">
+              <input type="checkbox" class="jira-toggle" autocomplete="off">
               <span class="jira-mini-slider"></span>
             </label>
           </button>
@@ -108,7 +108,7 @@
             <span class="sidebar-btn-number">05</span>
             <span class="sidebar-btn-label">Notes de version</span>
             <label class="jira-mini-toggle" title="Pousser vers Jira">
-              <input type="checkbox" class="jira-toggle">
+              <input type="checkbox" class="jira-toggle" autocomplete="off">
               <span class="jira-mini-slider"></span>
             </label>
           </button>
@@ -116,7 +116,7 @@
             <span class="sidebar-btn-number">06</span>
             <span class="sidebar-btn-label">Assistant Retro</span>
             <label class="jira-mini-toggle" title="Pousser vers Jira">
-              <input type="checkbox" class="jira-toggle">
+              <input type="checkbox" class="jira-toggle" autocomplete="off">
               <span class="jira-mini-slider"></span>
             </label>
           </button>
@@ -265,7 +265,7 @@
             <div class="chat-bubble">
               <div class="chat-bubble-content">
                 <h3>Bonjour ! Je suis A2IC</h3>
-                <p>Votre expert en gestion de produits et Scrum pour l'Afrique de l'Ouest. Comment puis-je vous aider aujourd'hui ?</p>
+                <p>Votre assistant en gestion de produits et Scrum. Comment puis-je vous aider aujourd'hui ?</p>
               </div>
             </div>
           </div>
@@ -341,10 +341,10 @@
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/marked@14/marked.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
+  <script src="{{ url_for('static', filename='vendor/marked-18.4.4.js') }}"></script>
+  <script src="{{ url_for('static', filename='vendor/purify-3.5.2.min.js') }}"></script>
   <script src="{{ url_for('static', filename='app.js') }}"></script>
-  <script>
+  <script nonce="{{ script_nonce }}">
     /* Profile dropdown toggle with keyboard navigation */
     (function(){
       var trigger = document.getElementById('profile-trigger');

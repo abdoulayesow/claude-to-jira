@@ -11,9 +11,10 @@ Settings come from environment variables or a `.env` file in the project root. C
 | `JIRA_BASE_URL` | Jira Cloud address, such as `https://your-site.atlassian.net` | |
 | `JIRA_PROJECT_KEY` | Project to read and write | `AC` |
 | `JIRA_STORY_POINTS_FIELD` | ID of the story points field, such as `customfield_10016`. It differs per site. Empty: points are not sent | |
+| `PROJECT_NAME` | Used in the titles and the label of Jira issues | `AgriConnect` |
 | `MONGODB_URI` | Stores chats, profiles and daily usage. Empty: kept in memory | |
 
-The Jira settings are needed only for the backlog review, the interactive menu, and writing to Jira. For login and limits, see [Hosting](../guides/hosting.md).
+The Jira settings are needed only for the backlog review, the interactive menu, `--test`, and writing to Jira. For login and limits, see [Hosting](../guides/hosting.md). `FLASK_DEBUG=true` turns on Flask's debug mode for `--web`; do not use it with real data.
 
 ## Models
 

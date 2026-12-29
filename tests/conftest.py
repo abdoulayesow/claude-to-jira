@@ -26,7 +26,7 @@ def clean_state(monkeypatch):
     monkeypatch.setattr(config, "JIRA_BASE_URL", "https://your-site.atlassian.net")
     monkeypatch.setattr(config, "JIRA_PROJECT_KEY", "AC")
     db.get_db.cache_clear()
-    for store in (db._chat_sessions, db._chat_metadata, db._users, db._daily_usage, User._store):
+    for store in (db._chat_sessions, db._chat_metadata, db._users, db._daily_usage, db._proposals, User._store):
         store.clear()
 
 

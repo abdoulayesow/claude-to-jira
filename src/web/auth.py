@@ -4,6 +4,7 @@ Authentication for the web dashboard: Google OAuth 2.0 and/or a guest PIN.
 create_app() refuses to start unless one of them is fully configured. The only
 exception is `python -m src.main --web`, which then serves this computer only.
 """
+import hashlib
 import hmac
 import logging
 import os
@@ -54,6 +55,12 @@ def guest_pin() -> str:
     return os.environ.get("GUEST_PIN", "").strip()
 
 
+def _pin_mark() -> str:
+    """Return a value that changes with the PIN, without revealing it."""
+    key = str(current_app.secret_key).encode()
+    return hmac.new(key, b"guest-pin:" + guest_pin().encode(), hashlib.sha256).hexdigest()
+
+
 def login_configured() -> bool:
     """Return True if at least one login method is set."""
     return google_configured() or bool(guest_pin())
@@ -94,6 +101,8 @@ def _persist_user_session(user: "User") -> None:
     session['_u_name'] = user.name
     session['_u_role'] = user.role
     session['_u_pic'] = user.picture
+    if user.role == "guest":
+        session['_pin_mark'] = _pin_mark()
 
 
 # ---------------------------------------------------------------------------
@@ -134,7 +143,8 @@ class User(UserMixin):
     def is_allowed(self) -> bool:
         """Check on each request that this login method and email are still allowed."""
         if self.role == "guest":
-            return bool(guest_pin())
+            # A new PIN ends the sessions that were opened with the old one.
+            return bool(guest_pin()) and hmac.compare_digest(session.get("_pin_mark", ""), _pin_mark())
         return google_configured() and self.email in _get_allowed_emails()
 
     @classmethod
@@ -279,7 +289,7 @@ def callback():
         return redirect(url_for("auth.login_page"))
 
     user = User.sign_in_google(email, userinfo.get("name"), userinfo.get("picture"))
-    login_user(user, remember=True)
+    login_user(user)
     _persist_user_session(user)
     return redirect(url_for("dashboard"))
 
@@ -287,8 +297,8 @@ def callback():
 @auth_bp.route("/logout")
 def logout():
     """Log out and redirect to login page."""
+    logout_user()
     session.clear()
-    logout_user()  # last: it marks the "remember me" cookie for deletion
     return redirect(url_for("auth.login_page"))
 
 

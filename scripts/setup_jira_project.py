@@ -16,7 +16,7 @@ from rich.panel import Panel
 from rich.table import Table
 
 from src import config
-from src.jira_client import JiraClient
+from src.jira_client import JiraClient, JiraError
 
 console = Console()
 
@@ -30,7 +30,7 @@ def main():
     ))
 
     # 1. Validate config
-    missing = config.validate_config()
+    missing = config.missing_jira_config()
     if missing:
         console.print(f"[red]Missing environment variables: {', '.join(missing)}[/red]")
         console.print("[dim]Copy .env.example to .env and fill in your credentials.[/dim]")
@@ -124,4 +124,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except JiraError as e:
+        console.print(f"[red]{e}[/red]")
+        sys.exit(1)

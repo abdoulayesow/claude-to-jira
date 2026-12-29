@@ -2,7 +2,7 @@
 
 Claude to Jira includes 6 workflow modules, each orchestrating Claude AI generation and optional Jira integration.
 
-All workflows follow the same interface: `run(claude, jira, push_to_jira) -> Optional[dict]`
+All workflows follow the same interface: `run(claude, jira, push_to_jira) -> dict | None`. Region, theme, version, sprint and the number of items can be chosen in the dashboard only; the command line uses the defaults.
 
 ---
 
@@ -75,7 +75,7 @@ RICE formula: `(Reach x Impact x Confidence) / Effort`
 
 **Jira push:** Creates a Task with the full scoring matrix.
 
-**Note:** If Claude omits `rice_score`, the module recalculates it automatically.
+**Note:** The code always computes `rice_score` itself and ignores the value from Claude. If a number is missing or unusable, the score is "?" and the feature comes last. The other numbers are Claude's estimates.
 
 ---
 
@@ -108,7 +108,7 @@ Generates 1 Epic + 5 User Stories for "Mise en vente de produits par agriculteur
 **Jira push sequence:**
 1. Create Epic first
 2. Create each Story as a child of the Epic (with 0.5s delay between)
-3. If Epic creation fails, stories are created standalone
+3. If the Epic is not created, the stories are not sent. If Jira stops answering, the rest is not sent. Created and missing issues are listed
 
 **Display:** Individual panels for each story + summary table with points/priority.
 
@@ -145,7 +145,7 @@ Reads your existing Jira backlog and sends it to Claude for AI-powered analysis.
 }
 ```
 
-**Note:** Requires existing issues in Jira. Run `--demo stories --push-to-jira` first for best results.
+**Note:** Requires existing issues in Jira; an empty backlog is reported as such. Run `--demo stories --push-to-jira` first for best results.
 
 **Customization:** The prompt template uses `{{` / `}}` for JSON braces (f-string escaping).
 

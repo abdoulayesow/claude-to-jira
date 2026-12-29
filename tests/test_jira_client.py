@@ -39,34 +39,34 @@ class TestPriorityMapping:
     """Test the French→English priority normalization."""
 
     def test_french_haute(self):
-        assert JiraClient._normalize_priority("Haute") == "High"
+        assert JiraClient.normalize_priority("Haute") == "High"
 
     def test_french_moyenne(self):
-        assert JiraClient._normalize_priority("Moyenne") == "Medium"
+        assert JiraClient.normalize_priority("Moyenne") == "Medium"
 
     def test_french_basse(self):
-        assert JiraClient._normalize_priority("Basse") == "Low"
+        assert JiraClient.normalize_priority("Basse") == "Low"
 
     def test_french_critique(self):
-        assert JiraClient._normalize_priority("Critique") == "Highest"
+        assert JiraClient.normalize_priority("Critique") == "Highest"
 
     def test_english_passthrough(self):
-        assert JiraClient._normalize_priority("High") == "High"
-        assert JiraClient._normalize_priority("Medium") == "Medium"
-        assert JiraClient._normalize_priority("Low") == "Low"
-        assert JiraClient._normalize_priority("Highest") == "Highest"
-        assert JiraClient._normalize_priority("Lowest") == "Lowest"
+        assert JiraClient.normalize_priority("High") == "High"
+        assert JiraClient.normalize_priority("Medium") == "Medium"
+        assert JiraClient.normalize_priority("Low") == "Low"
+        assert JiraClient.normalize_priority("Highest") == "Highest"
+        assert JiraClient.normalize_priority("Lowest") == "Lowest"
 
     def test_case_insensitive(self):
-        assert JiraClient._normalize_priority("haute") == "High"
-        assert JiraClient._normalize_priority("HAUTE") == "High"
-        assert JiraClient._normalize_priority("moyenne") == "Medium"
-        assert JiraClient._normalize_priority("CRITIQUE") == "Highest"
+        assert JiraClient.normalize_priority("haute") == "High"
+        assert JiraClient.normalize_priority("HAUTE") == "High"
+        assert JiraClient.normalize_priority("moyenne") == "Medium"
+        assert JiraClient.normalize_priority("CRITIQUE") == "Highest"
 
     def test_unknown_defaults_to_medium(self):
-        assert JiraClient._normalize_priority("Urgente") == "Medium"
-        assert JiraClient._normalize_priority("???") == "Medium"
-        assert JiraClient._normalize_priority("") == "Medium"
+        assert JiraClient.normalize_priority("Urgente") == "Medium"
+        assert JiraClient.normalize_priority("???") == "Medium"
+        assert JiraClient.normalize_priority("") == "Medium"
 
 
 def _response(status=200, body=None):

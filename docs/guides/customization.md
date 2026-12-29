@@ -18,14 +18,23 @@ To adapt for your own project:
    _context_path = _project_root / "prompts" / "my_project_context.md"
    ```
 
-4. Update `.env` with your Jira project key:
+4. Update `.env` with your Jira project key and the name used in Jira titles and labels:
    ```
    JIRA_PROJECT_KEY=YOUR_KEY
+   PROJECT_NAME=Your project
    ```
 
-5. Edit the `PROMPT` text in each file of `src/workflows/`. They name AgriConnect, its personas and its features. The release notes workflow also has a sample `CHANGELOG` to replace.
+5. Edit the `PROMPT` text in each file of `src/workflows/`. They name AgriConnect, its personas and its features. The release notes workflow also has a sample `CHANGELOG` to replace, and its three audiences include farmers.
 
-6. Change the `agriconnect` label in `src/jira_client.py`.
+   Keep the `[[...]]` marks: the dashboard fields, such as region and theme, go there. A workflow stops with an error if its mark is missing. Keep the JSON structure too, because the display uses it.
+
+   Also change `DEFAULT_REGION` in `personas.py` and `DEFAULT_THEME` in `user_stories.py`. The command line and the dashboard both use them.
+
+6. For the dashboard, edit the audience names in `src/web/static/app.js`, and the texts of the login page (`src/web/templates/login.html`).
+
+Run `pytest -m "not integration"` at the end. A test that names the sample project may need your own names.
+
+The answers stay in French. To change that, edit `get_system_prompt()` in `src/config.py`.
 
 ## What to Include in Your Context
 

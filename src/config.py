@@ -16,6 +16,8 @@ JIRA_EMAIL: str = os.getenv("JIRA_EMAIL", "")
 JIRA_API_TOKEN: str = os.getenv("JIRA_API_TOKEN", "")
 JIRA_BASE_URL: str = os.getenv("JIRA_BASE_URL", "")
 JIRA_PROJECT_KEY: str = os.getenv("JIRA_PROJECT_KEY", "AC")
+# Used in the titles and the label of the Jira issues.
+PROJECT_NAME: str = os.getenv("PROJECT_NAME") or "AgriConnect"
 # Differs per Jira site, for example customfield_10016. Empty: points are not sent.
 JIRA_STORY_POINTS_FIELD: str = os.getenv("JIRA_STORY_POINTS_FIELD", "")
 
@@ -45,21 +47,17 @@ def get_project_context() -> str:
 def get_system_prompt() -> str:
     """Build the system prompt for Claude with full project context."""
     context = get_project_context()
-    return f"""Tu es un expert Product Owner & Agile Coach spécialisé en produits 
-digitaux pour l'Afrique de l'Ouest. Tu connais parfaitement le contexte guinéen, 
-ivoirien et sénégalais.
+    return f"""Tu es un expert Product Owner & Agile Coach. Voici le projet:
 
 {context}
 
 Réponds toujours en français.
 
 Règles:
-- Toujours contextualiser pour la Guinée / Afrique de l'Ouest
+- Toujours tenir compte des utilisateurs et des contraintes du projet
 - User stories en format: "En tant que [persona], je veux [capacité], afin de [bénéfice]"
 - Critères d'acceptation en format Étant donné/Quand/Alors
 - Story points en Fibonacci (1, 2, 3, 5, 8, 13)
-- Penser offline-first, low bandwidth, low literacy
-- Inclure considérations mobile money (Orange Money, MTN)
 - Répondre UNIQUEMENT en JSON valide quand demandé
 """
 

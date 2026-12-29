@@ -6,13 +6,20 @@ from typing import Any
 from rich.console import Console
 from rich.panel import Panel
 
+from .. import config
 from ..claude_client import ClaudeClient
 from ..jira_client import JiraClient
-from . import make_jira_result
+from . import ask, fill, for_display, make_jira_result, push_task
 
 console = Console()
 
-CHANGELOG = """AgriConnect v0.2.0 — Changelog technique:
+_SECTION = {
+    "title": "", "intro": "", "changes": [""], "business_impact": "",
+    "kpis_impacted": [""], "breaking_changes": [""], "known_issues": [""],
+}
+LIKE = {"notes": {"agriculteurs": _SECTION, "stakeholders": _SECTION, "support": _SECTION}}
+
+CHANGELOG = """AgriConnect — Changelog technique:
 - feat: Intégration paiement Orange Money (API v2)
 - fix: Synchronisation hors-ligne corrigée (conflit de données résolu)
 - feat: Support langue Soussou ajouté (3ème langue)
@@ -22,13 +29,13 @@ CHANGELOG = """AgriConnect v0.2.0 — Changelog technique:
 - feat: Notifications SMS pour nouvelles commandes
 - fix: Correction géolocalisation Android 8.x"""
 
-PROMPT = f"""À partir de ce changelog technique, génère des release notes adaptées pour 3 audiences différentes:
+PROMPT = f"""À partir de ce changelog technique, génère les release notes de la version [[version]], adaptées pour 3 audiences différentes:
 
 {CHANGELOG}
 
 Retourne ce JSON exact:
 {{
-  "version": "0.2.0",
+  "version": "[[version]]",
   "notes": {{
     "agriculteurs": {{
       "title": "...",
@@ -69,31 +76,31 @@ def run(
     """Generate multi-audience release notes and optionally push to Jira."""
     console.print("[bold]Generating release notes with Claude AI...[/bold]")
 
-    prompt = PROMPT
-    if version != "v0.2.0":
-        prompt = prompt.replace("v0.2.0", version)
-
-    result = claude.generate_json(prompt)
+    prompt = fill(PROMPT, version=version)
+    result = ask(claude, prompt, LIKE, lambda answer: any(s["changes"] for s in answer["notes"].values()))
     if not result:
         console.print("[red]Failed to generate release notes.[/red]")
         return None
 
-    notes = result.get("notes", {})
+    result["version"] = version
+    notes = {name: result["notes"][name] for name in LIKE["notes"]}
+
+    shown = for_display(notes)
 
     # Display agriculteurs panel
-    agri = notes.get("agriculteurs", {})
+    agri = shown.get("agriculteurs", {})
     if agri:
         changes = "\n".join(f"  - {c}" for c in agri.get("changes", []))
         console.print(Panel(
             f"[bold]{agri.get('title', '')}[/bold]\n\n"
             f"{agri.get('intro', '')}\n\n"
             f"[green]{changes}[/green]",
-            title=f"Pour les Agriculteurs — v{version}",
+            title=f"Pour les Agriculteurs — {for_display(version)}",
             border_style="green",
         ))
 
     # Display stakeholders panel
-    stake = notes.get("stakeholders", {})
+    stake = shown.get("stakeholders", {})
     if stake:
         changes = "\n".join(f"  - {c}" for c in stake.get("changes", []))
         kpis = ", ".join(stake.get("kpis_impacted", []))
@@ -103,12 +110,12 @@ def run(
             f"[blue]{changes}[/blue]\n\n"
             f"[bold]Business Impact:[/bold] {stake.get('business_impact', '')}\n"
             f"[bold]KPIs Impacted:[/bold] {kpis}",
-            title=f"Pour les Stakeholders — v{version}",
+            title=f"Pour les Stakeholders — {for_display(version)}",
             border_style="blue",
         ))
 
     # Display support panel
-    support = notes.get("support", {})
+    support = shown.get("support", {})
     if support:
         changes = "\n".join(f"  - {c}" for c in support.get("changes", []))
         breaking = "\n".join(f"  - {b}" for b in support.get("breaking_changes", []))
@@ -119,44 +126,29 @@ def run(
             f"{changes}\n\n"
             f"[red bold]Breaking Changes:[/red bold]\n{breaking}\n\n"
             f"[yellow bold]Known Issues:[/yellow bold]\n{known}",
-            title=f"Pour le Support — v{version}",
+            title=f"Pour le Support — {for_display(version)}",
             border_style="yellow",
         ))
 
     # Jira push
     jira_result = make_jira_result()
     if push_to_jira and jira is not None:
-        try:
-            description = f"# Release Notes — AgriConnect v{version}\n\n"
-            for audience, data in notes.items():
-                description += f"## {data.get('title', audience)}\n\n"
-                description += f"{data.get('intro', '')}\n\n"
-                for c in data.get("changes", []):
-                    description += f"- {c}\n"
-                if data.get("business_impact"):
-                    description += f"\n**Business Impact:** {data['business_impact']}\n"
-                if data.get("breaking_changes"):
-                    description += "\n**Breaking Changes:**\n"
-                    for b in data["breaking_changes"]:
-                        description += f"- {b}\n"
-                if data.get("known_issues"):
-                    description += "\n**Known Issues:**\n"
-                    for k in data["known_issues"]:
-                        description += f"- {k}\n"
-                description += "\n"
-
-            res = jira.create_task(
-                f"Release Notes — AgriConnect v{version}",
-                description,
-            )
-            if "key" in res:
-                jira_result["jira_success"] = True
-                jira_result["jira_keys"].append(res["key"])
-            elif "error" in res:
-                jira_result["jira_errors"].append(res["error"])
-        except Exception as e:
-            jira_result["jira_errors"].append(str(e))
-            console.print(f"[red]Jira push failed: {e}[/red]")
+        title = f"Release Notes — {config.PROJECT_NAME} {version}"
+        description = f"# {title}\n\n"
+        for audience, data in notes.items():
+            description += f"## {data.get('title', audience)}\n\n"
+            description += f"{data.get('intro', '')}\n\n"
+            for c in data.get("changes", []):
+                description += f"- {c}\n"
+            if data.get("business_impact"):
+                description += f"\n**Business Impact:** {data['business_impact']}\n"
+            if data.get("kpis_impacted"):
+                description += f"\n**KPIs Impacted:** {', '.join(data['kpis_impacted'])}\n"
+            for heading, key in (("Breaking Changes", "breaking_changes"), ("Known Issues", "known_issues")):
+                if data.get(key):
+                    description += f"\n**{heading}:**\n\n" + "".join(f"- {item}\n" for item in data[key])
+            description += "\n"
+        jira_result = push_task(jira, title, description)
 
     console.print(f"\n[green]Generated release notes for {len(notes)} audiences[/green]")
     result["jira_result"] = jira_result
